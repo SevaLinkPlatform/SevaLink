@@ -31,4 +31,6 @@ replay_pid*
 # Local notes and defense guides
 VIVA_GUIDE.md
 
-sevalink-backend/uploads/a5b5dc16-1d0d-4372-a859-ecf90f4bd1b3.jpg
+# Uploaded user assets (local storage)
+sevalink-backend/uploads/*
+!sevalink-backend/uploads/.gitkeep

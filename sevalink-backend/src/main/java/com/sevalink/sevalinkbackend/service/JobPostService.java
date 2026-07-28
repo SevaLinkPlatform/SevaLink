@@ -217,7 +217,7 @@ public class JobPostService {
         // Notify any workers who have submitted quotes or are assigned
         List<com.sevalink.sevalinkbackend.model.Quotation> quotes = quotationRepository.findByJobPostIdOrderByProposedPriceAsc(jobId);
         for (com.sevalink.sevalinkbackend.model.Quotation quote : quotes) {
-            if ("ACCEPTED".equals(quote.getStatus()) || "OPEN".equals(quote.getStatus())) {
+            if ("ACCEPTED".equals(quote.getStatus()) || "PENDING".equals(quote.getStatus()) || "OPEN".equals(quote.getStatus())) {
                 Worker worker = quote.getWorker();
                 if (worker != null && worker.getUser() != null) {
                     Notification notification = new Notification();
@@ -245,6 +245,7 @@ public class JobPostService {
         boolean arrived = timeline.stream().anyMatch(t -> 
                 "WORKER_ARRIVED".equals(t.getStatus()) || 
                 "JOB_STARTED".equals(t.getStatus()) || 
+                "JOB_ONGOING".equals(t.getStatus()) || 
                 "JOB_DONE".equals(t.getStatus()) || 
                 "PAYMENT_DONE".equals(t.getStatus()));
 
@@ -295,7 +296,7 @@ public class JobPostService {
 
         JobPost job = jobPostRepository.findById(jobId)
                 .orElseThrow(() -> new RuntimeException("Job not found"));
-        if ("COMPLETED".equals(status)) {
+        if ("COMPLETED".equals(status) && !"COMPLETED".equals(job.getStatus())) {
             job.setStatus("COMPLETED");
             jobPostRepository.save(job);
 
@@ -400,8 +401,9 @@ public class JobPostService {
             throw new RuntimeException("Invalid role for payment confirmation");
         }
 
-        // If both confirmed, transition to COMPLETED
-        if (Boolean.TRUE.equals(job.getClientPaymentConfirmed()) && Boolean.TRUE.equals(job.getWorkerPaymentConfirmed())) {
+        // If both confirmed, transition to COMPLETED (guard against double-counting)
+        if (Boolean.TRUE.equals(job.getClientPaymentConfirmed()) && Boolean.TRUE.equals(job.getWorkerPaymentConfirmed())
+                && !"COMPLETED".equals(job.getStatus())) {
             job.setStatus("COMPLETED");
             
             // Add timeline entry

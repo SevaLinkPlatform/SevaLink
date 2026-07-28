@@ -40,6 +40,11 @@ public class AuthService {
     @Transactional
     public AuthResponse register(RegisterRequest request) {
 
+        // STEP 0: Prevent public ADMIN self-registration
+        if (request.getRole() == null || UserRole.ADMIN.equals(request.getRole())) {
+            throw new RuntimeException("Admin accounts cannot be self-registered");
+        }
+
         // STEP 1: Validate email doesn't exist
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new RuntimeException("Email already registered");

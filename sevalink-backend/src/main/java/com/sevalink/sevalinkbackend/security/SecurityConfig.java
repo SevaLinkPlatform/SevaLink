@@ -50,8 +50,15 @@ public class SecurityConfig {
 
                         // Role-based protected endpoints
                         .requestMatchers("/api/client/**").hasRole("CLIENT")
-                        .requestMatchers("/api/worker/**").hasRole("WORKER")
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/worker/**", "/api/workers/me").hasRole("WORKER")
+                        .requestMatchers(
+                                "/api/admin/**",
+                                "/api/workers/admin",
+                                "/api/workers/*/verify",
+                                "/api/workers/*/reject",
+                                "/api/workers/*/status",
+                                "/api/jobs/admin"
+                        ).hasRole("ADMIN")
                         .requestMatchers("/api/chat/**").authenticated()
 
                         // All other requests need authentication

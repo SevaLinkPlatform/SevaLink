@@ -1,11 +1,13 @@
-import React from 'react'
-import ReactDOM from 'react-dom/client'
-import './index.css'
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import './index.css';
+import { ToastProvider } from './components/ToastProvider';
+import Login from './Login.jsx';
 
-import Login from './Login'
-
-ReactDOM.createRoot(document.getElementById('root')).render(
-  <React.StrictMode>
-    <Login />
-  </React.StrictMode>,
-)
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <ToastProvider>
+      <Login />
+    </ToastProvider>
+  </StrictMode>
+);

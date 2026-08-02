@@ -1,446 +1,349 @@
-import React, { useState } from "react";
-import App from "./App";
-import { login as apiLogin, forgotPassword, resetPassword, register as apiRegister } from "./api";
-import logo from "./assets/logo.png";
-import bgImage from "./assets/login-bg.png";
+import { useState } from 'react';
+import { Eye, EyeOff, ArrowLeft, KeyRound, Mail, Lock } from 'lucide-react';
+import App from './App';
+import { BrandMark } from './components/BrandMark';
+import { useToast } from './components/ToastProvider';
+import {
+  login as apiLogin,
+  forgotPassword as apiForgotPassword,
+  resetPassword as apiResetPassword,
+  clearSession,
+} from './lib/api';
+import loginBg from './assets/login-bg.jpg';
 
-function Login() {
+export default function Login() {
+  const toast = useToast();
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    () => !!localStorage.getItem('accessToken')
+  );
+  const [mode, setMode] = useState('login'); // 'login' | 'forgot' | 'reset'
 
-  const [isLoggedIn, setIsLoggedIn] = useState(() => !!localStorage.getItem('accessToken'));
-  const [email, setEmail] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [birthday, setBirthday] = useState('');
-  const [registerError, setRegisterError] = useState(null);
-  const [registerMessage, setRegisterMessage] = useState(null);
-  const [registerMode, setRegisterMode] = useState(false);
-  const [error, setError] = useState(null);
-  const [forgotMode, setForgotMode] = useState(false);
-  const [resetMode, setResetMode] = useState(false);
-  const [resetToken, setResetToken] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [forgotMessage, setForgotMessage] = useState(null);
-  const [forgotError, setForgotError] = useState(null);
-  const [resetMessage, setResetMessage] = useState(null);
-  const [resetError, setResetError] = useState(null);
-  const [toastMessage, setToastMessage] = useState(null);
-  const [showToast, setShowToast] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
-  if (isLoggedIn) {
-    return <App onLogout={() => {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      setIsLoggedIn(false);
-      setEmail('');
-      setPassword('');
-      setToastMessage('Logout successful. Redirecting to login...');
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), 1200);
-    }} />;
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [resetPin, setResetPin] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  if (isAuthenticated) {
+    return (
+      <App
+        onLogout={() => {
+          clearSession();
+          setIsAuthenticated(false);
+          setPassword('');
+          toast.info('Signed out');
+        }}
+      />
+    );
   }
 
+  async function handleLogin(e) {
+    e.preventDefault();
+    setError('');
+    if (!identifier.trim() || !password) {
+      setError('Enter your email or phone and password');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const user = await apiLogin(identifier.trim(), password);
+      if (user?.role && user.role !== 'ADMIN') {
+        clearSession();
+        setError('This console is restricted to administrator accounts');
+        return;
+      }
+      toast.success('Signed in to SevaLink Operations');
+      setIsAuthenticated(true);
+    } catch (err) {
+      setError(err.message || 'Sign in failed');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleForgot(e) {
+    e.preventDefault();
+    setError('');
+    if (!forgotEmail.trim()) {
+      setError('Enter your administrator email address');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const msg = await apiForgotPassword(forgotEmail.trim());
+      toast.success(msg);
+      setMode('reset');
+    } catch (err) {
+      setError(err.message || 'Could not send reset code');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleReset(e) {
+    e.preventDefault();
+    setError('');
+    if (!resetPin.trim() || newPassword.length < 8) {
+      setError('Enter the 6-digit code and a password of at least 8 characters');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const msg = await apiResetPassword(resetPin.trim(), newPassword);
+      toast.success(msg);
+      setResetPin('');
+      setNewPassword('');
+      setMode('login');
+    } catch (err) {
+      setError(err.message || 'Could not reset password');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const inputClass =
+    'w-full h-11 pl-10 pr-3 rounded-[10px] bg-stone-bg border border-stone-hairline text-[14px] text-ink-primary placeholder:text-ink-muted focus:outline-none focus:border-accent focus:bg-stone-surface transition-colors duration-150';
+
   return (
-<div
-  className="h-screen w-full bg-cover bg-center flex items-center justify-center relative overflow-hidden"
-  style={{ backgroundImage: `url(${bgImage})` }}
->
-
-  {/* DARK OVERLAY */}
-  <div className="absolute inset-0 bg-black/50"></div>
-
-  {/* LOGIN CARD */}
- <div className="relative z-10 w-[380px] bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl px-7 py-6 shadow-2xl">
-
-    {/* LOGO */}
-    <div className="flex flex-col items-center mb-1">
-
+    <div className="min-h-screen w-full relative flex items-center bg-stone-bg overflow-hidden">
       <img
-        src={logo}
-        alt="logo"
-        className="w-20 h-20 object-contain mb-1"
+        src={loginBg}
+        alt=""
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full object-cover object-right select-none"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-gradient-to-r from-[#F7F6F3]/95 via-[#F7F6F3]/80 to-[#F7F6F3]/15"
       />
 
-      <h1 className="text-2xl font-extrabold text-white -mt-2">
-        SevaLink
-      </h1>
+      <main className="relative z-10 w-full max-w-6xl mx-auto px-6 py-12 flex items-center">
+        <section className="w-full max-w-[400px] bg-stone-surface border border-stone-hairline rounded-[18px] p-8 shadow-[0_8px_24px_rgba(0,0,0,0.06)] animate-seva-enter">
+          <BrandMark subtitle="Operations desk" />
 
-      <p className="text-orange-300 tracking-[3px] text-xs mt-0.5">
-        ADMIN PANEL
-      </p>
+          <div className="mt-7">
+            <h1 className="text-[22px] font-medium tracking-[-0.015em] text-ink-primary">
+              {mode === 'login'
+                ? 'Sign in'
+                : mode === 'forgot'
+                ? 'Reset password'
+                : 'Enter reset code'}
+            </h1>
+            <p className="text-[14px] text-ink-secondary mt-1">
+              {mode === 'login'
+                ? 'Manage worker verification, jobs, and disputes across SevaLink.'
+                : mode === 'forgot'
+                ? 'We will email a 6-digit verification code to your admin address.'
+                : 'Enter the code sent to your email and choose a new password.'}
+            </p>
+          </div>
 
+          {error && (
+            <div className="mt-5 px-3.5 py-2.5 rounded-[10px] bg-status-danger-bg border border-status-danger/20 text-[13px] text-status-danger">
+              {error}
+            </div>
+          )}
+
+          {mode === 'login' && (
+            <form onSubmit={handleLogin} className="mt-6 space-y-4">
+              <div>
+                <label className="block text-[13px] font-medium text-ink-secondary mb-1.5">
+                  Email or phone
+                </label>
+                <div className="relative">
+                  <Mail
+                    className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2"
+                    strokeWidth={1.6}
+                  />
+                  <input
+                    type="text"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder="admin@sevalink.lk"
+                    autoComplete="username"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[13px] font-medium text-ink-secondary">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError('');
+                      setMode('forgot');
+                    }}
+                    className="text-[12px] text-ink-secondary hover:text-accent transition-colors duration-150"
+                  >
+                    Forgot password
+                  </button>
+                </div>
+                <div className="relative">
+                  <Lock
+                    className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2"
+                    strokeWidth={1.6}
+                  />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
+                    className={`${inputClass} pr-10`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary transition-colors duration-150"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" strokeWidth={1.6} />
+                    ) : (
+                      <Eye className="w-4 h-4" strokeWidth={1.6} />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full h-11 mt-2 rounded-[10px] bg-accent hover:bg-accent-hover text-white text-[14px] font-medium transition-colors duration-150 seva-press disabled:opacity-60"
+              >
+                {submitting ? 'Signing in...' : 'Sign in'}
+              </button>
+            </form>
+          )}
+
+          {mode === 'forgot' && (
+            <form onSubmit={handleForgot} className="mt-6 space-y-4">
+              <div>
+                <label className="block text-[13px] font-medium text-ink-secondary mb-1.5">
+                  Administrator email
+                </label>
+                <div className="relative">
+                  <Mail
+                    className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2"
+                    strokeWidth={1.6}
+                  />
+                  <input
+                    type="email"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="admin@sevalink.lk"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full h-11 rounded-[10px] bg-accent hover:bg-accent-hover text-white text-[14px] font-medium transition-colors duration-150 seva-press disabled:opacity-60"
+              >
+                {submitting ? 'Sending code...' : 'Send reset code'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setError('');
+                  setMode('login');
+                }}
+                className="w-full h-10 rounded-[10px] flex items-center justify-center gap-2 text-[13px] text-ink-secondary hover:text-ink-primary hover:bg-stone-raised transition-colors duration-150"
+              >
+                <ArrowLeft className="w-4 h-4" strokeWidth={1.6} />
+                <span>Back to sign in</span>
+              </button>
+            </form>
+          )}
+
+          {mode === 'reset' && (
+            <form onSubmit={handleReset} className="mt-6 space-y-4">
+              <div>
+                <label className="block text-[13px] font-medium text-ink-secondary mb-1.5">
+                  6-digit verification code
+                </label>
+                <div className="relative">
+                  <KeyRound
+                    className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2"
+                    strokeWidth={1.6}
+                  />
+                  <input
+                    type="text"
+                    value={resetPin}
+                    onChange={(e) => setResetPin(e.target.value)}
+                    placeholder="123456"
+                    className={`${inputClass} font-mono tracking-wider`}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[13px] font-medium text-ink-secondary mb-1.5">
+                  New password
+                </label>
+                <div className="relative">
+                  <Lock
+                    className="w-4 h-4 text-ink-muted absolute left-3.5 top-1/2 -translate-y-1/2"
+                    strokeWidth={1.6}
+                  />
+                  <input
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="At least 8 characters"
+                    className={`${inputClass} pr-10`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink-primary transition-colors duration-150"
+                    aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showNewPassword ? (
+                      <EyeOff className="w-4 h-4" strokeWidth={1.6} />
+                    ) : (
+                      <Eye className="w-4 h-4" strokeWidth={1.6} />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full h-11 rounded-[10px] bg-accent hover:bg-accent-hover text-white text-[14px] font-medium transition-colors duration-150 seva-press disabled:opacity-60"
+              >
+                {submitting ? 'Updating password...' : 'Update password'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setError('');
+                  setMode('login');
+                }}
+                className="w-full h-10 rounded-[10px] flex items-center justify-center gap-2 text-[13px] text-ink-secondary hover:text-ink-primary hover:bg-stone-raised transition-colors duration-150"
+              >
+                <ArrowLeft className="w-4 h-4" strokeWidth={1.6} />
+                <span>Back to sign in</span>
+              </button>
+            </form>
+          )}
+        </section>
+      </main>
     </div>
-
-    {/* WELCOME */}
-    <div className="text-center mb-1">
-
-      <h2 className="text-xl font-bold text-white mb-1">
-        Welcome Back
-      </h2>
-
-      <p className="text-gray-300 text-xs leading-5 mx-auto max-w-[280px]">
-        Manage workers, bookings, analytics,
-        communication, and platform operations.
-      </p>
-
-    </div>
-
-    {!registerMode && !forgotMode && (
-      <>
-        {/* EMAIL */}
-        <div className="mb-4">
-
-        <label className="block text-white mb-2 font-semibold text-base">
-            Admin Email
-          </label>
-
-          <input
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            type="email"
-            placeholder="Enter your email"
-            className="w-full p-3 rounded-2xl bg-white/20 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:border-orange-400"
-          />
-
-        </div>
-
-        {/* PASSWORD */}
-        <div className="mb-4">
-
-          <label className="block text-white mb-2 font-semibold text-base">
-            Password
-          </label>
-
-          <input
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            type="password"
-            placeholder="Enter your password"
-            className="w-full p-3 rounded-2xl bg-white/20 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:border-orange-400"
-          />
-
-        </div>
-
-        {/* OPTIONS */}
-        <div className="flex flex-col gap-3 mb-5 text-base">
-
-          <label className="flex items-center gap-3 text-gray-200 text-base">
-            Remember me
-            <input type="checkbox" className="h-5 w-5" />
-          </label>
-
-          <button
-            type="button"
-            onClick={() => {
-              setError(null);
-              setRegisterMode(false);
-              setRegisterError(null);
-              setRegisterMessage(null);
-              setForgotMessage(null);
-              setForgotError(null);
-              setResetMessage(null);
-              setResetError(null);
-              setResetMode(false);
-              setForgotMode(true);
-            }}
-            className="text-orange-300 hover:text-orange-400 text-left"
-          >
-            Forgot Password?
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setError(null);
-              setForgotMode(false);
-              setForgotMessage(null);
-              setForgotError(null);
-              setRegisterError(null);
-              setRegisterMessage(null);
-              setRegisterMode(true);
-            }}
-            className="text-orange-300 hover:text-orange-400 text-left"
-          >
-            Register Admin
-          </button>
-
-      </div>
-      </>
-    )}
-
-    {registerMode ? (
-      <div className="space-y-4 mb-4">
-        <div>
-          <label className="block text-white mb-2 font-semibold text-base">Full Name</label>
-          <input
-            value={fullName}
-            onChange={e => setFullName(e.target.value)}
-            type="text"
-            placeholder="Enter full name"
-            className="w-full p-3 rounded-2xl bg-white/20 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:border-orange-400"
-          />
-        </div>
-        <div>
-          <label className="block text-white mb-2 font-semibold text-base">Email</label>
-          <input
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            type="email"
-            placeholder="Enter email"
-            className="w-full p-3 rounded-2xl bg-white/20 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:border-orange-400"
-          />
-        </div>
-        <div>
-          <label className="block text-white mb-2 font-semibold text-base">Password</label>
-          <input
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            type="password"
-            placeholder="Enter password"
-            className="w-full p-3 rounded-2xl bg-white/20 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:border-orange-400"
-          />
-        </div>
-        <div>
-          <label className="block text-white mb-2 font-semibold text-base">Phone Number</label>
-          <input
-            value={phoneNumber}
-            onChange={e => setPhoneNumber(e.target.value)}
-            type="tel"
-            placeholder="Enter phone number"
-            className="w-full p-3 rounded-2xl bg-white/20 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:border-orange-400"
-          />
-        </div>
-        <div>
-          <label className="block text-white mb-2 font-semibold text-base">Birthday</label>
-          <input
-            value={birthday}
-            onChange={e => setBirthday(e.target.value)}
-            type="date"
-            className="w-full p-3 rounded-2xl bg-white/20 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:border-orange-400"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              setRegisterError(null);
-              setRegisterMessage(null);
-              const user = await apiRegister({
-                fullName,
-                email,
-                phoneNumber,
-                birthday,
-                password,
-                role: 'ADMIN'
-              });
-              setToastMessage('Registration successful. Redirecting to dashboard...');
-              setShowToast(true);
-              setRegisterMessage('Registration successful. Redirecting to dashboard...');
-              setTimeout(() => {
-                setShowToast(false);
-                setIsLoggedIn(true);
-              }, 1000);
-            } catch (e) {
-              setRegisterError(e.message);
-            }
-          }}
-          className="w-full bg-green-500 hover:bg-green-600 text-white py-3 rounded-2xl font-bold text-sm transition-all duration-300 shadow-xl"
-        >
-          Register Admin
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setRegisterMode(false);
-            setRegisterError(null);
-            setRegisterMessage(null);
-          }}
-          className="mt-1 w-full text-white text-[11px] underline"
-        >
-          Back to Sign In
-        </button>
-        {registerMessage && <p className="text-green-300 mt-1 text-sm">{registerMessage}</p>}
-        {registerError && <p className="text-red-300 mt-1 text-sm">{registerError}</p>}
-      </div>
-    ) : resetMode ? (
-      <div className="space-y-4 mb-5">
-        <div>
-          <label className="block text-white mb-2 font-semibold text-base">Reset PIN</label>
-          <input
-            value={resetToken}
-            onChange={e => setResetToken(e.target.value)}
-            type="text"
-            placeholder="Enter the PIN from your email"
-            className="w-full p-3 rounded-2xl bg-white/20 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:border-orange-400"
-          />
-        </div>
-        <div>
-          <label className="block text-white mb-2 font-semibold text-base">New Password</label>
-          <input
-            value={newPassword}
-            onChange={e => setNewPassword(e.target.value)}
-            type="password"
-            placeholder="Choose a new password"
-            className="w-full p-3 rounded-2xl bg-white/20 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:border-orange-400"
-          />
-        </div>
-        <div>
-          <label className="block text-white mb-2 font-semibold text-base">Confirm New Password</label>
-          <input
-            value={confirmPassword}
-            onChange={e => setConfirmPassword(e.target.value)}
-            type="password"
-            placeholder="Repeat new password"
-            className="w-full p-3 rounded-2xl bg-white/20 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:border-orange-400"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              setResetError(null);
-              setResetMessage(null);
-              if (!resetToken.trim()) throw new Error('Reset PIN is required');
-              if (newPassword.length < 6) throw new Error('Password must be at least 6 characters');
-              if (newPassword !== confirmPassword) throw new Error('Passwords do not match');
-              await resetPassword(resetToken.trim(), newPassword);
-              setResetMessage('Password reset successful. Please sign in with your new password.');
-              setResetMode(false);
-              setForgotMode(false);
-              setPassword('');
-              setResetToken('');
-              setNewPassword('');
-              setConfirmPassword('');
-            } catch (e) {
-              setResetError(e.message);
-            }
-          }}
-          className="mt-4 w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-2xl font-bold text-base transition-all duration-300 shadow-xl"
-        >
-          Reset Password
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setResetMode(false);
-            setForgotMode(true);
-            setResetError(null);
-            setResetMessage(null);
-          }}
-          className="mt-2 w-full text-white text-sm underline"
-        >
-          I need a reset PIN instead
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setResetMode(false);
-            setForgotMode(false);
-            setResetError(null);
-            setResetMessage(null);
-          }}
-          className="mt-2 w-full text-white text-sm underline"
-        >
-          Back to Sign In
-        </button>
-        {resetMessage && <p className="text-green-300 mt-3">{resetMessage}</p>}
-        {resetError && <p className="text-red-300 mt-3">{resetError}</p>}
-      </div>
-    ) : forgotMode ? (
-      <div className="mb-5">
-        <label className="block text-white mb-2 font-semibold text-base">
-          Enter your email to reset password
-        </label>
-        <input
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          type="email"
-          placeholder="Enter your email"
-          className="w-full p-3 rounded-2xl bg-white/20 border border-white/20 text-white placeholder-gray-300 focus:outline-none focus:border-orange-400"
-        />
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              setForgotError(null);
-              setForgotMessage(null);
-              const message = await forgotPassword(email);
-              setForgotMessage(message);
-            } catch (e) {
-              setForgotError(e.message);
-            }
-          }}
-          className="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-2xl font-bold text-base transition-all duration-300 shadow-xl"
-        >
-          Send Reset PIN
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setForgotMode(false);
-            setForgotMessage(null);
-            setForgotError(null);
-          }}
-          className="mt-2 w-full text-white text-sm underline"
-        >
-          Back to Sign In
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setForgotMode(false);
-            setResetMode(true);
-            setForgotError(null);
-            setForgotMessage(null);
-          }}
-          className="mt-2 w-full text-white text-sm underline"
-        >
-          I already have a PIN
-        </button>
-        {forgotMessage && <p className="text-green-300 mt-3">{forgotMessage}</p>}
-        {forgotError && <p className="text-red-300 mt-3">{forgotError}</p>}
-      </div>
-    ) : (
-      <>
-        <button
-          onClick={async () => {
-            try {
-              setError(null);
-              setToastMessage('Login successful. Redirecting to dashboard...');
-              setShowToast(true);
-              await apiLogin(email, password);
-              setTimeout(() => {
-                setShowToast(false);
-                setIsLoggedIn(true);
-              }, 1000);
-            } catch (e) {
-              setShowToast(false);
-              setError(e.message);
-            }
-          }}
-          className="w-full bg-orange-500 hover:bg-orange-600 text-white py-3 rounded-2xl font-bold text-base transition-all duration-300 shadow-xl"
-        >
-          Login
-        </button>
-      </>
-    )}
-    {error && <p className="text-red-400 mt-2 text-center">{error}</p>}
-    <p className="text-center text-gray-300 text-sm mt-6">
-      © 2026 SevaLink. All Rights Reserved.
-    </p>
-  </div>
-
-  {showToast && (
-      <div className="fixed bottom-6 right-10 z-50 w-[320px] rounded-2xl bg-green-600/95 px-5 py-4 shadow-2xl text-white ring-1 ring-white/20">
-        <h3 className="font-semibold text-sm">Success</h3>
-        <p className="text-sm mt-1">{toastMessage}</p>
-      </div>
-    )}
-
-</div>
-
   );
 }
-
-export default Login;

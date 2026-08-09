@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/themes/seva_motion.dart';
 import '../providers/auth_provider.dart';
 import '../features/auth/screens/role_selection_screen.dart';
 import '../features/auth/screens/login_screen.dart';
@@ -66,7 +67,6 @@ final routerProvider = Provider<GoRouter>((ref) {
     },
    
     routes: [
-    
       GoRoute(
         path: '/',
         builder: (context, state) => const SplashScreen(),
@@ -79,155 +79,229 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/auth/role-selection',
-        builder: (context, state) => const RoleSelectionScreen(),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const RoleSelectionScreen(),
+        ),
       ),
       GoRoute(
         path: '/auth/login',
-        builder: (context, state) => const LoginScreen(),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const LoginScreen(),
+        ),
       ),
       GoRoute(
         path: '/auth/signup',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final role = state.uri.queryParameters['role'] ?? 'CLIENT';
-          return SignupScreen(role: role);
+          return SevaMotion.fadeSlidePage(
+            key: state.pageKey,
+            child: SignupScreen(role: role),
+          );
         },
       ),
       GoRoute(
         path: '/auth/forgot-password',
-        builder: (context, state) => const ForgotPasswordScreen(),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const ForgotPasswordScreen(),
+        ),
       ),
       GoRoute(
         path: '/auth/reset-password',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final email = state.extra as String? ?? '';
-          return ResetPasswordScreen(email: email);
+          return SevaMotion.fadeSlidePage(
+            key: state.pageKey,
+            child: ResetPasswordScreen(email: email),
+          );
         },
       ),
       GoRoute(
         path: '/auth/reset-success',
-        builder: (context, state) => const ResetSuccessScreen(),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const ResetSuccessScreen(),
+        ),
       ),
       GoRoute(
         path: '/auth/email-verification',
-        builder: (context, state) => const EmailVerificationSentScreen(),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const EmailVerificationSentScreen(),
+        ),
       ),
       GoRoute(
         path: '/client/home',
-        builder: (context, state) => const ClientDashboardScreen(),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const ClientDashboardScreen(),
+        ),
       ),
       GoRoute(
         path: '/client/profile',
-        builder: (context, state) => const ClientProfileScreen(),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const ClientProfileScreen(),
+        ),
       ),
       GoRoute(
         path: '/client/edit-profile',
-        builder: (context, state) => const EditClientProfileScreen(),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const EditClientProfileScreen(),
+        ),
       ),
       GoRoute(
         path: '/client/jobs',
-        builder: (context, state) => const ClientJobsScreen(),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const ClientJobsScreen(),
+        ),
       ),
       GoRoute(
         path: '/client/jobs/post',
-        builder: (context, state) => const PostJobScreen(),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const PostJobScreen(),
+        ),
       ),
       GoRoute(
         path: '/client/jobs/:jobId/timeline',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final jobId = int.tryParse(state.pathParameters['jobId'] ?? '0') ?? 0;
-          return ClientJobTimelineScreen(jobId: jobId);
+          return SevaMotion.fadeSlidePage(
+            key: state.pageKey,
+            child: ClientJobTimelineScreen(jobId: jobId),
+          );
         },
       ),
       GoRoute(
         path: '/client/jobs/:jobId/quotes',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final job = state.extra as Map<String, dynamic>? ?? {};
           final jobId = int.tryParse(state.pathParameters['jobId'] ?? '0') ?? 0;
-          return QuotesReceivedScreen(jobId: jobId, jobDetails: job);
+          return SevaMotion.fadeSlidePage(
+            key: state.pageKey,
+            child: QuotesReceivedScreen(jobId: jobId, jobDetails: job),
+          );
         },
       ),
       GoRoute(
         path: '/client/quote-details',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final quote = state.extra as Quotation;
-          return QuoteDetailsScreen(quotation: quote);
+          return SevaMotion.fadeSlidePage(
+            key: state.pageKey,
+            child: QuoteDetailsScreen(quotation: quote),
+          );
         },
       ),
       GoRoute(
         path: '/client/chat',
-        builder: (context, state) => const ChatListScreen(),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const ChatListScreen(),
+        ),
       ),
       GoRoute(
         path: '/client/chat/:userId',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final userId = int.tryParse(state.pathParameters['userId'] ?? '0') ?? 0;
           final extra = state.extra as Map<String, dynamic>?;
           final name = extra?['name'] as String? ?? 'User';
           final jobTitle = extra?['jobTitle'] as String?;
           final jobBudget = extra?['jobBudget'] as String?;
-          return ChatScreen(
-            otherUserId: userId,
-            otherUserName: name,
-            jobTitle: jobTitle,
-            jobBudget: jobBudget,
+          return SevaMotion.fadeSlidePage(
+            key: state.pageKey,
+            child: ChatScreen(
+              otherUserId: userId,
+              otherUserName: name,
+              jobTitle: jobTitle,
+              jobBudget: jobBudget,
+            ),
           );
         },
       ),
       GoRoute(
         path: '/worker/home',
-        builder: (context, state) => const WorkerHomeScreen(),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const WorkerHomeScreen(),
+        ),
       ),
       GoRoute(
         path: '/worker/chat',
-        builder: (context, state) => const ChatListScreen(showBottomNav: false),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const ChatListScreen(showBottomNav: false),
+        ),
       ),
       GoRoute(
         path: '/worker/chat/:userId',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final userId = int.tryParse(state.pathParameters['userId'] ?? '0') ?? 0;
           final extra = state.extra as Map<String, dynamic>?;
           final name = extra?['name'] as String? ?? 'User';
           final jobTitle = extra?['jobTitle'] as String?;
           final jobBudget = extra?['jobBudget'] as String?;
-          return ChatScreen(
-            otherUserId: userId,
-            otherUserName: name,
-            jobTitle: jobTitle,
-            jobBudget: jobBudget,
+          return SevaMotion.fadeSlidePage(
+            key: state.pageKey,
+            child: ChatScreen(
+              otherUserId: userId,
+              otherUserName: name,
+              jobTitle: jobTitle,
+              jobBudget: jobBudget,
+            ),
           );
         },
       ),
       GoRoute(
         path: '/worker/job-details',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final job = state.extra as Job;
-          return JobDetailsScreen(job: job);
+          return SevaMotion.fadeSlidePage(
+            key: state.pageKey,
+            child: JobDetailsScreen(job: job),
+          );
         },
       ),
       GoRoute(
         path: '/worker/send-quote',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final job = state.extra as Job;
-          return SendQuoteScreen(job: job);
+          return SevaMotion.fadeSlidePage(
+            key: state.pageKey,
+            child: SendQuoteScreen(job: job),
+          );
         },
       ),
       GoRoute(
         path: '/worker/profile',
-        builder: (context, state) =>
-            const WorkerProfileScreen(showBackButton: true),
+        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+          key: state.pageKey,
+          child: const WorkerProfileScreen(showBackButton: true),
+        ),
       ),
       GoRoute(
         path: '/worker/jobs/:jobId/timeline',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final jobId = int.tryParse(state.pathParameters['jobId'] ?? '0') ?? 0;
-          return WorkerJobTimelineScreen(jobId: jobId);
+          return SevaMotion.fadeSlidePage(
+            key: state.pageKey,
+            child: WorkerJobTimelineScreen(jobId: jobId),
+          );
         },
       ),
       GoRoute(
         path: '/client/worker/:workerId',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final workerId = int.tryParse(state.pathParameters['workerId'] ?? '0') ?? 0;
-          return PublicWorkerProfileScreen(workerId: workerId);
+          return SevaMotion.fadeSlidePage(
+            key: state.pageKey,
+            child: PublicWorkerProfileScreen(workerId: workerId),
+          );
         },
       ),
     ],

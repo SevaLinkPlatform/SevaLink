@@ -48,7 +48,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     } else if (!success && mounted) {
       final error = ref.read(authProvider).error ?? 'Login failed';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error), backgroundColor: Colors.red),
+        SnackBar(content: Text(error), backgroundColor: context.sevaColors.danger),
       );
     }
   }
@@ -56,13 +56,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
+    final c = context.sevaColors;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.bodyBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: c.bodyBg,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(LucideIcons.arrowLeft, color: AppTheme.textColor),
+          icon: Icon(LucideIcons.arrowLeft, color: c.textPrimary),
           onPressed: () => context.pop(),
         ),
       ),
@@ -75,21 +77,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 20),
-                const Text(
-                  'Welcome Back',
+                Text(
+                  'Sign in to SevaLink',
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textColor,
+                    color: c.textPrimary,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Sign in to your account',
+                Text(
+                  'Access your client or worker account',
                   style: TextStyle(
                     fontSize: 16,
-                    color: AppTheme.subtitleColor,
+                    color: c.textSecondary,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -111,7 +113,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscurePassword ? LucideIcons.eyeOff : LucideIcons.eye,
-                      color: AppTheme.subtitleColor,
+                      color: c.textSecondary,
                       size: 20,
                     ),
                     onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
@@ -129,21 +131,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           width: 24,
                           child: Checkbox(
                             value: _rememberMe,
-                            activeColor: AppTheme.primaryColor,
+                            activeColor: c.accent,
                             onChanged: (value) => setState(() => _rememberMe = value ?? false),
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Text('Remember me', style: TextStyle(fontSize: 14, color: AppTheme.textColor)),
-
+                        Text('Remember me', style: TextStyle(fontSize: 14, color: c.textPrimary)),
                       ],
                     ),
                     GestureDetector(
                       onTap: () => context.push('/auth/forgot-password'),
-                      child: const Text(
+                      child: Text(
                         'Forgot password?',
                         style: TextStyle(
-                          color: AppTheme.primaryColor,
+                          color: c.accent,
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
@@ -161,13 +162,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text("Don't have an account? ", style: TextStyle(color: AppTheme.subtitleColor)),
+                    Text("Don't have an account? ", style: TextStyle(color: c.textSecondary)),
                     GestureDetector(
                       onTap: () => context.push('/auth/role-selection'),
-                      child: const Text(
+                      child: Text(
                         "Sign Up",
                         style: TextStyle(
-                          color: AppTheme.primaryColor,
+                          color: c.accent,
                           fontWeight: FontWeight.w600,
                         ),
                       ),

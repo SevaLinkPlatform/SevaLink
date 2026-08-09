@@ -8,8 +8,9 @@ class RoleSelectionScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.bodyBg,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
@@ -17,29 +18,29 @@ class RoleSelectionScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Spacer(),
-              const Text(
-                'Welcome to SevaLink',
+              Text(
+                'Get started with SevaLink',
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textColor,
+                  color: c.textPrimary,
                 ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Choose how you want to continue',
                 style: TextStyle(
                   fontSize: 16,
-                  color: AppTheme.subtitleColor,
+                  color: c.textSecondary,
                 ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 48),
               _RoleCard(
                 icon: LucideIcons.users,
-                iconColor: const Color(0xFF2A9134),
-                iconBgColor: const Color(0xFFE8F8EE),
+                iconColor: c.accent,
+                iconBgColor: c.accentSoft,
                 title: "I'm a Client",
                 subtitle: 'Looking for skilled workers',
                 onTap: () => context.push('/auth/signup?role=CLIENT'),
@@ -47,18 +48,18 @@ class RoleSelectionScreen extends StatelessWidget {
               const SizedBox(height: 16),
               _RoleCard(
                 icon: LucideIcons.briefcase,
-                iconColor: const Color(0xFF2A9134),
-                iconBgColor: const Color(0xFFE8F8EE),
+                iconColor: c.accent,
+                iconBgColor: c.accentSoft,
                 title: "I'm a Worker",
                 subtitle: 'Offering my services',
                 onTap: () => context.push('/auth/signup?role=WORKER'),
               ),
               const Spacer(),
-              const Text(
+              Text(
                 'By continuing, you agree to our Terms of Service and\nPrivacy Policy',
                 style: TextStyle(
                   fontSize: 12,
-                  color: AppTheme.subtitleColor,
+                  color: c.textSecondary,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -66,21 +67,21 @@ class RoleSelectionScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                   const Text(
+                  Text(
                     "Already have an account? ",
-                    style: TextStyle(color: AppTheme.subtitleColor),
+                    style: TextStyle(color: c.textSecondary),
                   ),
                   GestureDetector(
                     onTap: () => context.push('/auth/login'),
-                    child: const Text(
+                    child: Text(
                       "Sign In",
                       style: TextStyle(
-                        color: AppTheme.primaryColor,
+                        color: c.accent,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                  )
-                ]
+                  ),
+                ],
               ),
               const SizedBox(height: 24),
             ],
@@ -110,21 +111,15 @@ class _RoleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.borderColor),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
+          color: c.cardBg,
+          borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+          border: Border.all(color: c.border),
         ),
         child: Row(
           children: [
@@ -132,7 +127,7 @@ class _RoleCard extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: iconBgColor,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
               ),
               child: Icon(icon, color: iconColor, size: 32),
             ),
@@ -143,18 +138,18 @@ class _RoleCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: AppTheme.textColor,
+                      color: c.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: AppTheme.subtitleColor,
+                      color: c.textSecondary,
                     ),
                   ),
                 ],

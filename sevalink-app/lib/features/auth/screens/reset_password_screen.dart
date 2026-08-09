@@ -35,11 +35,16 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     _passwordController.addListener(_onPasswordChanged);
   }
   void _startTimer() {
+    _timer?.cancel();
     setState(() {
       _secondsRemaining = 60;
       _canResend = false;
     });
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
       if (_secondsRemaining > 0) {
         setState(() => _secondsRemaining--);
       } else {
@@ -70,7 +75,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.toString()), backgroundColor: context.sevaColors.danger),
         );
       }
     }
@@ -88,7 +93,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
     if (_passwordController.text != _confirmPasswordController.text) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Passwords do not match'), backgroundColor: Colors.red),
+        SnackBar(content: const Text('Passwords do not match'), backgroundColor: context.sevaColors.danger),
       );
       return;
     }
@@ -104,7 +109,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.toString()), backgroundColor: context.sevaColors.danger),
         );
       }
     } finally {
@@ -113,13 +118,15 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.bodyBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: c.bodyBg,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(LucideIcons.arrowLeft, color: AppTheme.textColor),
+          icon: Icon(LucideIcons.arrowLeft, color: c.textPrimary),
           onPressed: () => context.pop(),
         ),
       ),
@@ -131,21 +138,21 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'Reset Password',
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textColor,
+                    color: c.textPrimary,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Please enter the 6-digit PIN sent to\n${widget.email}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    color: AppTheme.subtitleColor,
+                    color: c.textSecondary,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -166,7 +173,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     child: Text(
                       _canResend ? 'Resend PIN' : 'Resend in $_secondsRemaining s',
                       style: TextStyle(
-                        color: _canResend ? AppTheme.primaryColor : Colors.grey,
+                        color: _canResend ? c.accent : c.textMuted,
                       ),
                     ),
                   ),
@@ -182,7 +189,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     suffixIcon: IconButton(
                       icon: Icon(
                         _obscurePassword ? LucideIcons.eyeOff : LucideIcons.eye,
-                        color: AppTheme.subtitleColor,
+                        color: c.textSecondary,
                         size: 20,
                       ),
                       onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
@@ -209,7 +216,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                     suffixIcon: IconButton(
                       icon: Icon(
                         _obscureConfirmPassword ? LucideIcons.eyeOff : LucideIcons.eye,
-                        color: AppTheme.subtitleColor,
+                        color: c.textSecondary,
                         size: 20,
                       ),
                       onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
@@ -236,6 +243,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   Widget _buildPasswordValidationGuide() {
+    final c = context.sevaColors;
     final password = _passwordController.text;
     final hasMinLength = password.length >= 8;
     final hasUppercase = password.contains(RegExp(r'[A-Z]'));
@@ -250,14 +258,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           children: [
             Icon(
               isMet ? Icons.check_circle_outline : Icons.cancel_outlined,
-              color: isMet ? Colors.green : Colors.red,
+              color: isMet ? c.positive : c.danger,
               size: 16,
             ),
             const SizedBox(width: 8),
             Text(
               text,
               style: TextStyle(
-                color: isMet ? Colors.green : Colors.red,
+                color: isMet ? c.positive : c.danger,
                 fontSize: 12,
                 fontWeight: isMet ? FontWeight.w500 : FontWeight.normal,
               ),

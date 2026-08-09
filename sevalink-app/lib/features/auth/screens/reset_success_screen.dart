@@ -9,8 +9,9 @@ class ResetSuccessScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.bodyBg,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
@@ -22,31 +23,31 @@ class ResetSuccessScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4), // Light green
+                  color: c.positiveBg,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   LucideIcons.checkCircle2,
-                  color: Color(0xFF16A34A), // Green
+                  color: c.positive,
                   size: 64,
                 ),
               ),
               const SizedBox(height: 32),
-              const Text(
-                'Password Reset\nSuccessful!',
+              Text(
+                'Password updated',
                 style: TextStyle(
                   fontSize: 28,
                   fontWeight: FontWeight.bold,
-                  color: AppTheme.textColor,
+                  color: c.textPrimary,
                 ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Your password has been successfully reset. You can now sign in with your new password.',
                 style: TextStyle(
                   fontSize: 16,
-                  color: AppTheme.subtitleColor,
+                  color: c.textSecondary,
                   height: 1.5,
                 ),
                 textAlign: TextAlign.center,

@@ -39,6 +39,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     super.dispose();
   }
   Future<void> _selectDate(BuildContext context) async {
+    final c = context.sevaColors;
     final DateTime? picked = await showDatePicker(
       context: context,
       initialDate: DateTime(2000),
@@ -47,10 +48,10 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: AppTheme.primaryColor,
+            colorScheme: Theme.of(context).colorScheme.copyWith(
+              primary: c.accent,
               onPrimary: Colors.white,
-              onSurface: AppTheme.textColor,
+              onSurface: c.textPrimary,
             ),
           ),
           child: child!,
@@ -87,20 +88,22 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     } else if (mounted) {
       final error = ref.read(authProvider).error ?? 'Registration failed';
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error), backgroundColor: Colors.red),
+        SnackBar(content: Text(error), backgroundColor: context.sevaColors.danger),
       );
     }
   }
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
+    final c = context.sevaColors;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.bodyBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: c.bodyBg,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(LucideIcons.arrowLeft, color: AppTheme.textColor),
+          icon: Icon(LucideIcons.arrowLeft, color: c.textPrimary),
           onPressed: () => context.pop(),
         ),
       ),
@@ -112,21 +115,21 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
+                Text(
                   'Create Account',
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textColor,
+                    color: c.textPrimary,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Join SevaLink as a ${widget.role == "CLIENT" ? "Client" : "Worker"}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 16,
-                    color: AppTheme.subtitleColor,
+                    color: c.textSecondary,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -176,7 +179,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscurePassword ? LucideIcons.eyeOff : LucideIcons.eye,
-                      color: AppTheme.subtitleColor,
+                      color: c.textSecondary,
                       size: 20,
                     ),
                     onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
@@ -202,25 +205,25 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       width: 24,
                       child: Checkbox(
                         value: _agreedToTerms,
-                        activeColor: AppTheme.primaryColor,
+                        activeColor: c.accent,
                         onChanged: (value) => setState(() => _agreedToTerms = value ?? false),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: RichText(
-                        text: const TextSpan(
-                          style: TextStyle(color: AppTheme.subtitleColor, fontSize: 13),
+                        text: TextSpan(
+                          style: TextStyle(color: c.textSecondary, fontSize: 13),
                           children: [
-                            TextSpan(text: 'I agree to the '),
+                            const TextSpan(text: 'I agree to the '),
                             TextSpan(
                               text: 'Terms of Service',
-                              style: TextStyle(color: AppTheme.primaryColor, fontWeight: FontWeight.w600),
+                              style: TextStyle(color: c.accent, fontWeight: FontWeight.w600),
                             ),
-                            TextSpan(text: ' and '),
+                            const TextSpan(text: ' and '),
                             TextSpan(
                               text: 'Privacy Policy',
-                              style: TextStyle(color: AppTheme.primaryColor, fontWeight: FontWeight.w600),
+                              style: TextStyle(color: c.accent, fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),
@@ -238,13 +241,13 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text("Already have an account? ", style: TextStyle(color: AppTheme.subtitleColor)),
+                    Text("Already have an account? ", style: TextStyle(color: c.textSecondary)),
                     GestureDetector(
                       onTap: () => context.push('/auth/login'),
-                      child: const Text(
+                      child: Text(
                         "Sign In",
                         style: TextStyle(
-                          color: AppTheme.primaryColor,
+                          color: c.accent,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -264,6 +267,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   }
 
   Widget _buildPasswordValidationGuide() {
+    final c = context.sevaColors;
     final password = _passwordController.text;
     final hasMinLength = password.length >= 8;
     final hasUppercase = password.contains(RegExp(r'[A-Z]'));
@@ -278,14 +282,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
           children: [
             Icon(
               isMet ? Icons.check_circle_outline : Icons.cancel_outlined,
-              color: isMet ? Colors.green : Colors.red,
+              color: isMet ? c.positive : c.danger,
               size: 16,
             ),
             const SizedBox(width: 8),
             Text(
               text,
               style: TextStyle(
-                color: isMet ? Colors.green : Colors.red,
+                color: isMet ? c.positive : c.danger,
                 fontSize: 12,
                 fontWeight: isMet ? FontWeight.w500 : FontWeight.normal,
               ),

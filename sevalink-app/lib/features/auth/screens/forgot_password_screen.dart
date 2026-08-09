@@ -35,7 +35,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          SnackBar(content: Text(e.toString()), backgroundColor: context.sevaColors.danger),
         );
       }
     } finally {
@@ -45,13 +45,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.bodyBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: c.bodyBg,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: const Icon(LucideIcons.arrowLeft, color: AppTheme.textColor),
+          icon: Icon(LucideIcons.arrowLeft, color: c.textPrimary),
           onPressed: () => context.pop(),
         ),
       ),
@@ -64,21 +66,21 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 20),
-                const Text(
+                Text(
                   'Forgot Password',
                   style: TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
-                    color: AppTheme.textColor,
+                    color: c.textPrimary,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Enter your email address and we\'ll send you a PIN to reset your password.',
                   style: TextStyle(
                     fontSize: 16,
-                    color: AppTheme.subtitleColor,
+                    color: c.textSecondary,
                   ),
                   textAlign: TextAlign.center,
                 ),

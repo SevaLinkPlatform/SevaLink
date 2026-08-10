@@ -1,11 +1,12 @@
-
 import 'package:flutter/material.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:geocoding/geocoding.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../../data/models/job.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../data/models/job.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 
 class JobDetailsScreen extends StatelessWidget {
   final Job job;
@@ -14,7 +15,8 @@ class JobDetailsScreen extends StatelessWidget {
 
   Future<void> _openMap(String location, BuildContext context) async {
     final Uri mapUrl = Uri.parse(
-        'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(location)}');
+      'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(location)}',
+    );
     try {
       await launchUrl(mapUrl, mode: LaunchMode.externalApplication);
     } catch (e) {
@@ -28,252 +30,214 @@ class JobDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<SevaLinkColors>() ?? SevaLinkColors.light;
+    final c = context.sevaColors;
     return Scaffold(
-      backgroundColor: colors.bodyBg,
-      body: CustomScrollView(
-        slivers: [
-          _buildSliverAppBar(context),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+      backgroundColor: c.bodyBg,
+      appBar: SevaAppBar(
+        title: 'Job details',
+        showBack: true,
+        onBack: () => context.pop(),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildTitleCard(c),
+            const SizedBox(height: 14),
+            _buildBudgetCard(c),
+            const SizedBox(height: 14),
+            _buildSection(
+              c: c,
+              title: 'Job description',
+              icon: LucideIcons.fileText,
+              child: Text(
+                job.description,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: c.textSecondary,
+                  height: 1.6,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            SevaCard(
+              onTap: () => _openMap(job.location, context),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SizedBox(height: 24),
-                  _buildStatusRow(context),
-                  const SizedBox(height: 20),
-                  _buildBudgetCard(),
-                  const SizedBox(height: 20),
-                  _buildSection(
-                    context: context,
-                    title: 'Job Description',
-                    icon: Icons.description_outlined,
-                    child: Text(
-                      job.description,
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: (Theme.of(context).extension<SevaLinkColors>() ?? SevaLinkColors.light).textSecondary,
-                        height: 1.7,
+                  Row(
+                    children: [
+                      Icon(LucideIcons.mapPin, size: 17, color: c.accent),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Location',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(height: 20),
-                  GestureDetector(
-                    onTap: () => _openMap(job.location, context),
-                    child: _buildSection(
-                      context: context,
-                      title: 'Location',
-                      icon: Icons.location_on_outlined,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE8F5F2),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(Icons.map_outlined,
-                                    color: Color(0xFF054A29), size: 22),
+                  const SizedBox(height: 12),
+                  Divider(height: 1, color: c.divider),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: c.accentSoft,
+                          borderRadius:
+                              BorderRadius.circular(AppTheme.radiusControl),
+                        ),
+                        child: Icon(LucideIcons.map, color: c.accent, size: 20),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              job.location,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      job.location,
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        color: (Theme.of(context).extension<SevaLinkColors>() ?? SevaLinkColors.light).textPrimary,
-                                      ),
-                                    ),
-                                    if (job.distanceKm != null) ...[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${job.distanceKm!.toStringAsFixed(1)} km away from you',
-                                        style: const TextStyle(
-                                            fontSize: 13, color: Colors.grey),
-                                      ),
-                                    ],
-                                    const SizedBox(height: 2),
-                                    const Text(
-                                      'Tap to view on full map',
-                                      style: TextStyle(
-                                          fontSize: 13, color: Color(0xFF054A29)),
-                                    ),
-                                  ],
+                            ),
+                            if (job.distanceKm != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                '${job.distanceKm!.toStringAsFixed(1)} km away from you',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: c.textSecondary,
                                 ),
                               ),
                             ],
-                          ),
-                          const SizedBox(height: 16),
-                          AbsorbPointer(
-                            child: _EmbeddedMap(location: job.location),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  _buildSection(
-                    context: context,
-                    title: 'Job Details',
-                    icon: Icons.info_outline_rounded,
-                    child: Column(
-                      children: [
-                        _buildDetailRow(context,
-                            Icons.category_outlined, 'Category', job.category),
-                        const SizedBox(height: 12),
-                        _buildDetailRow(context,
-                            Icons.access_time_rounded, 'Posted', job.postedAt),
-                        const SizedBox(height: 12),
-                        _buildDetailRow(
-                            context,
-                            Icons.new_releases_outlined,
-                            'Status',
-                            job.isNew ? 'Newly Posted' : 'Active'),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  _buildClientCard(context),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: _buildBottomBar(context),
-    );
-  }
-
-  Widget _buildSliverAppBar(BuildContext context) {
-    return SliverAppBar(
-      expandedHeight: 200,
-      pinned: true,
-      backgroundColor: const Color(0xFF2A9134),
-      leading: GestureDetector(
-        onTap: () => context.pop(),
-        child: Container(
-          margin: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.2),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: Colors.white, size: 18),
-        ),
-      ),
-      actions: [
-        Container(
-          margin: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.2),
-            shape: BoxShape.circle,
-          ),
-          child: IconButton(
-            icon: const Icon(Icons.bookmark_border_rounded,
-                color: Colors.white, size: 20),
-            onPressed: () {},
-          ),
-        ),
-      ],
-      flexibleSpace: FlexibleSpaceBar(
-        background: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF2A9134), Color(0xFF3FA34D)],
-            ),
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 60, 20, 20),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (job.isNew)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
-                      margin: const EdgeInsets.only(bottom: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF00C896),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'New',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
+                            const SizedBox(height: 2),
+                            Text(
+                              'Tap to view on full map',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.accent,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  Text(
-                    job.title,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      height: 1.2,
-                    ),
+                      Icon(LucideIcons.externalLink,
+                          size: 16, color: c.textMuted),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  AbsorbPointer(
+                    child: _EmbeddedMap(location: job.location),
                   ),
                 ],
               ),
             ),
-          ),
+            const SizedBox(height: 14),
+            _buildSection(
+              c: c,
+              title: 'Job details',
+              icon: LucideIcons.info,
+              child: Column(
+                children: [
+                  _buildDetailRow(
+                      c, LucideIcons.tag, 'Category', job.category),
+                  const SizedBox(height: 12),
+                  _buildDetailRow(
+                      c, LucideIcons.clock, 'Posted', job.postedAt),
+                  const SizedBox(height: 12),
+                  _buildDetailRow(
+                    c,
+                    LucideIcons.activity,
+                    'Status',
+                    job.isNew ? 'Newly posted' : 'Active',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            _buildClientCard(c),
+          ],
         ),
+      ),
+      bottomNavigationBar: _buildBottomBar(context, c),
+    );
+  }
+
+  Widget _buildTitleCard(SevaLinkColors c) {
+    return SevaCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (job.isNew) ...[
+                const SevaStatusBadge(
+                  label: 'New',
+                  tone: SevaStatusTone.accent,
+                ),
+                const SizedBox(width: 8),
+              ],
+              SevaStatusBadge(
+                label: job.category,
+                tone: SevaStatusTone.neutral,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            job.title,
+            style: TextStyle(
+              color: c.textPrimary,
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.3,
+              height: 1.25,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildMetaPill(
+                  c,
+                  LucideIcons.mapPin,
+                  job.location +
+                      (job.distanceKm != null
+                          ? ' (${job.distanceKm!.toStringAsFixed(1)} km)'
+                          : ''),
+                ),
+              ),
+              const SizedBox(width: 8),
+              _buildMetaPill(c, LucideIcons.clock, job.postedAt),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildStatusRow(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _buildChip(
-              context,
-              Icons.location_on_outlined,
-              job.location + (job.distanceKm != null ? ' (${job.distanceKm!.toStringAsFixed(1)} km)' : ''),
-              const Color(0xFF2A9134)),
-        ),
-        const SizedBox(width: 10),
-        _buildChip(context, Icons.access_time_rounded, job.postedAt,
-            const Color(0xFF6B7280)),
-      ],
-    );
-  }
-
-  Widget _buildChip(BuildContext context, IconData icon, String label, Color color) {
-    final colors = Theme.of(context).extension<SevaLinkColors>() ?? SevaLinkColors.light;
-    final isDark  = Theme.of(context).brightness == Brightness.dark;
+  Widget _buildMetaPill(SevaLinkColors c, IconData icon, String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: isDark ? Border.all(color: colors.border) : null,
-        boxShadow: isDark ? null : [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: c.cardBg2,
+        borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+        border: Border.all(color: c.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: color),
+          Icon(icon, size: 13, color: c.textMuted),
           const SizedBox(width: 5),
           Flexible(
             child: Text(
@@ -281,7 +245,10 @@ class JobDetailsScreen extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
               style: TextStyle(
-                  fontSize: 12, color: color, fontWeight: FontWeight.w500),
+                fontSize: 12,
+                color: c.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -289,50 +256,36 @@ class JobDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBudgetCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF054A29), Color(0xFF00897B)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF054A29).withValues(alpha: 0.35),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+  Widget _buildBudgetCard(SevaLinkColors c) {
+    return SevaCard(
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: [
-          const Text(
-            'Rs.',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 28,
-              fontWeight: FontWeight.bold,
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: c.accentSoft,
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
             ),
+            child: Icon(LucideIcons.wallet, color: c.accent, size: 20),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Budget Range',
-                style: TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-              const SizedBox(height: 4),
               Text(
-                '${job.minBudget} - ${job.maxBudget}',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
+                'Budget range',
+                style: TextStyle(color: c.textSecondary, fontSize: 12),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Rs. ${job.minBudget} - ${job.maxBudget}',
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: AppTheme.tabularFigures,
                 ),
               ),
             ],
@@ -343,80 +296,68 @@ class JobDetailsScreen extends StatelessWidget {
   }
 
   Widget _buildSection({
-    required BuildContext context,
+    required SevaLinkColors c,
     required String title,
     required IconData icon,
     required Widget child,
   }) {
-    final colors = Theme.of(context).extension<SevaLinkColors>() ?? SevaLinkColors.light;
-    final isDark  = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: isDark ? Border.all(color: colors.border, width: 1) : null,
-        boxShadow: isDark ? null : [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 15,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return SevaCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 18, color: const Color(0xFF2A9134)),
+              Icon(icon, size: 17, color: c.accent),
               const SizedBox(width: 8),
               Text(
                 title,
                 style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: colors.textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: c.textPrimary,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Divider(height: 1, color: colors.divider),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: c.divider),
+          const SizedBox(height: 12),
           child,
         ],
       ),
     );
   }
 
-  Widget _buildDetailRow(BuildContext context, IconData icon, String label, String value) {
-    final colors = Theme.of(context).extension<SevaLinkColors>() ?? SevaLinkColors.light;
-    final isDark  = Theme.of(context).brightness == Brightness.dark;
+  Widget _buildDetailRow(
+    SevaLinkColors c,
+    IconData icon,
+    String label,
+    String value,
+  ) {
     return Row(
       children: [
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: isDark ? colors.cardBg2 : const Color(0xFFF3F4F6),
-            borderRadius: BorderRadius.circular(10),
+            color: c.cardBg2,
+            borderRadius: BorderRadius.circular(AppTheme.radiusTag),
           ),
-          child: Icon(icon, size: 16, color: colors.textSecondary),
+          child: Icon(icon, size: 16, color: c.textSecondary),
         ),
         const SizedBox(width: 12),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label,
-                style: TextStyle(
-                    fontSize: 12, color: colors.textSecondary)),
+            Text(label, style: TextStyle(fontSize: 12, color: c.textMuted)),
             const SizedBox(height: 2),
             Text(
               value,
               style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary),
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: c.textPrimary,
+              ),
             ),
           ],
         ),
@@ -424,99 +365,62 @@ class JobDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildClientCard(BuildContext context) {
-    final colors = Theme.of(context).extension<SevaLinkColors>() ?? SevaLinkColors.light;
-    final isDark  = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: isDark ? Border.all(color: colors.border, width: 1) : null,
-        boxShadow: isDark ? null : [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 15,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+  Widget _buildClientCard(SevaLinkColors c) {
+    return SevaCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.person_outline_rounded,
-                  size: 18, color: Color(0xFF2A9134)),
-              SizedBox(width: 8),
+              Icon(LucideIcons.user, size: 17, color: c.accent),
+              const SizedBox(width: 8),
               Text(
-                'Posted By',
+                'Posted by',
                 style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1F2937),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: c.textPrimary,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          const Divider(height: 1, color: Color(0xFFF3F4F6)),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: c.divider),
+          const SizedBox(height: 12),
           Row(
             children: [
-              const CircleAvatar(
-                radius: 26,
-                backgroundColor: Color(0xFFE8EAF6),
-                child: Text(
-                  'C',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF2A9134),
-                  ),
-                ),
-              ),
+              const SevaAvatar(name: 'Client', radius: 24, verified: true),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Client',
                       style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF1F2937)),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                      ),
                     ),
-                    SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
-                        Icon(Icons.verified_outlined,
-                            size: 14, color: Color(0xFF054A29)),
-                        SizedBox(width: 4),
-                        Text('Verified Client',
-                            style: TextStyle(
-                                fontSize: 12, color: Color(0xFF054A29))),
+                        Icon(LucideIcons.badgeCheck,
+                            size: 14, color: c.positive),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Verified client',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: c.positive,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ],
                     ),
                   ],
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF8),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: const Color(0xFF054A29), width: 1),
-                ),
-                child: const Text(
-                  'Message',
-                  style: TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF054A29),
-                      fontWeight: FontWeight.w600),
                 ),
               ),
             ],
@@ -526,68 +430,37 @@ class JobDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBottomBar(BuildContext context) {
-    final colors = Theme.of(context).extension<SevaLinkColors>() ?? SevaLinkColors.light;
-    final isDark  = Theme.of(context).brightness == Brightness.dark;
+  Widget _buildBottomBar(BuildContext context, SevaLinkColors c) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       decoration: BoxDecoration(
-        color: colors.cardBg,
-        boxShadow: [
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withValues(alpha: 0.3)
-                : Colors.black.withValues(alpha: 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, -5),
-          ),
-        ],
+        color: c.cardBg,
+        border: Border(top: BorderSide(color: c.border, width: 1)),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: OutlinedButton(
-              onPressed: () => context.pop(),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF2A9134),
-                side: const BorderSide(color: Color(0xFF2A9134), width: 1.5),
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-              ),
-              child: const Text('Go Back',
-                  style: TextStyle(
-                      fontWeight: FontWeight.bold, fontSize: 15)),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            flex: 2,
-            child: ElevatedButton(
-              onPressed: () {
-                context.push('/worker/send-quote', extra: job);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF054A29),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                elevation: 0,
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.send_rounded, size: 18),
-                  SizedBox(width: 8),
-                  Text('Send Quote',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 15)),
-                ],
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            Expanded(
+              child: SevaButton(
+                label: 'Go back',
+                variant: SevaButtonVariant.secondary,
+                onPressed: () => context.pop(),
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              flex: 2,
+              child: SevaButton(
+                label: 'Send quote',
+                icon: LucideIcons.send,
+                onPressed: () {
+                  context.push('/worker/send-quote', extra: job);
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -614,50 +487,44 @@ class _EmbeddedMapState extends State<_EmbeddedMap> {
   Future<void> _loadCoordinates() async {
     try {
       final locations = await locationFromAddress(widget.location);
+      if (!mounted) return;
       if (locations.isNotEmpty) {
-        if (mounted) {
-          setState(() {
-            _target = LatLng(locations.first.latitude, locations.first.longitude);
-            _isLoading = false;
-          });
-        }
-      } else {
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-        }
-      }
-    } catch (e) {
-      if (mounted) {
         setState(() {
+          _target = LatLng(locations.first.latitude, locations.first.longitude);
           _isLoading = false;
         });
+      } else {
+        setState(() => _isLoading = false);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoading = false);
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     if (_isLoading) {
-      return const SizedBox(
-        height: 150,
-        child: Center(child: CircularProgressIndicator(color: Color(0xFF054A29))),
-      );
-    }
-    
-    if (_target == null) {
       return SizedBox(
         height: 150,
+        child: Center(child: CircularProgressIndicator(color: c.accent)),
+      );
+    }
+
+    if (_target == null) {
+      return SizedBox(
+        height: 140,
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.location_off_rounded, color: Colors.grey, size: 30),
+              Icon(LucideIcons.mapPinOff, color: c.textMuted, size: 28),
               const SizedBox(height: 8),
               Text(
                 'Could not load map for ${widget.location}',
-                style: const TextStyle(color: Colors.grey, fontSize: 13),
+                style: TextStyle(color: c.textSecondary, fontSize: 13),
               ),
             ],
           ),
@@ -666,32 +533,23 @@ class _EmbeddedMapState extends State<_EmbeddedMap> {
     }
 
     return Container(
-      height: 200,
+      height: 190,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          )
-        ],
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        border: Border.all(color: c.border),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: GoogleMap(
-          initialCameraPosition: CameraPosition(target: _target!, zoom: 14),
-          myLocationButtonEnabled: false,
-          zoomControlsEnabled: false,
-          markers: {
-            Marker(
-              markerId: const MarkerId('job_location'),
-              position: _target!,
-            )
-          },
-        ),
+      clipBehavior: Clip.antiAlias,
+      child: GoogleMap(
+        initialCameraPosition: CameraPosition(target: _target!, zoom: 14),
+        myLocationButtonEnabled: false,
+        zoomControlsEnabled: false,
+        markers: {
+          Marker(
+            markerId: const MarkerId('job_location'),
+            position: _target!,
+          ),
+        },
       ),
     );
   }
 }
-

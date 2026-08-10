@@ -1,38 +1,42 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:dio/dio.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import '../../../core/services/google_maps_service.dart';
+import '../../../core/themes/app_theme.dart';
+import '../../../core/themes/seva_motion.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/worker_feed_provider.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 import '../../jobs/screens/job_location_picker_screen.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
-import '../../../core/services/google_maps_service.dart';
 
 class WorkerOnboardingScreen extends ConsumerStatefulWidget {
   const WorkerOnboardingScreen({super.key});
 
   @override
-  ConsumerState<WorkerOnboardingScreen> createState() => _WorkerOnboardingScreenState();
+  ConsumerState<WorkerOnboardingScreen> createState() =>
+      _WorkerOnboardingScreenState();
 }
 
-class _WorkerOnboardingScreenState extends ConsumerState<WorkerOnboardingScreen> {
+class _WorkerOnboardingScreenState
+    extends ConsumerState<WorkerOnboardingScreen> {
   int _currentStep = 1; // 1 = Category, 2 = Profile Details
   bool _isSaving = false;
 
-  // Step 1: Category Selection State
   int? _selectedCategoryId;
   String? _selectedCategoryName;
 
-  final List<Map<String, dynamic>> _categories = [
-    {'id': 1, 'name': 'Electrical', 'icon': Icons.bolt_rounded, 'color': Color(0xFFE8F8EE), 'iconColor': Color(0xFF2A9134)},
-    {'id': 2, 'name': 'Plumbing', 'icon': Icons.water_drop_rounded, 'color': Color(0xFFECFDF5), 'iconColor': Color(0xFF10B981)},
-    {'id': 3, 'name': 'Carpentry', 'icon': Icons.handyman_rounded, 'color': Color(0xFFE8F8EE), 'iconColor': Color(0xFF5BBA6F)},
-    {'id': 4, 'name': 'Cleaning', 'icon': Icons.cleaning_services_rounded, 'color': Color(0xFFE8F8EE), 'iconColor': Color(0xFF2A9134)},
-    {'id': 5, 'name': 'Painting', 'icon': Icons.format_paint_rounded, 'color': Color(0xFFE8F8EE), 'iconColor': Color(0xFF3FA34D)},
-    {'id': 6, 'name': 'General', 'icon': Icons.miscellaneous_services_rounded, 'color': Color(0xFFF3F4F6), 'iconColor': Color(0xFF6B7280)},
+  final List<Map<String, dynamic>> _categories = const [
+    {'id': 1, 'name': 'Electrical', 'icon': Icons.bolt_rounded},
+    {'id': 2, 'name': 'Plumbing', 'icon': Icons.water_drop_rounded},
+    {'id': 3, 'name': 'Carpentry', 'icon': Icons.handyman_rounded},
+    {'id': 4, 'name': 'Cleaning', 'icon': Icons.cleaning_services_rounded},
+    {'id': 5, 'name': 'Painting', 'icon': Icons.format_paint_rounded},
+    {'id': 6, 'name': 'General', 'icon': Icons.miscellaneous_services_rounded},
   ];
 
-  // Step 2: Profile Details State
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _locationController = TextEditingController();
   final TextEditingController _rateController = TextEditingController();
@@ -46,7 +50,6 @@ class _WorkerOnboardingScreenState extends ConsumerState<WorkerOnboardingScreen>
   @override
   void initState() {
     super.initState();
-    // Default location retrieval in the background
     _detectCurrentLocation();
   }
 
@@ -60,11 +63,12 @@ class _WorkerOnboardingScreenState extends ConsumerState<WorkerOnboardingScreen>
   }
 
   Future<void> _detectCurrentLocation() async {
+    if (!mounted) return;
     setState(() => _isLoadingLocation = true);
     try {
-      bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
-        setState(() => _isLoadingLocation = false);
+        if (mounted) setState(() => _isLoadingLocation = false);
         return;
       }
 
@@ -72,13 +76,13 @@ class _WorkerOnboardingScreenState extends ConsumerState<WorkerOnboardingScreen>
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
-          setState(() => _isLoadingLocation = false);
+          if (mounted) setState(() => _isLoadingLocation = false);
           return;
         }
       }
 
       if (permission == LocationPermission.deniedForever) {
-        setState(() => _isLoadingLocation = false);
+        if (mounted) setState(() => _isLoadingLocation = false);
         return;
       }
 
@@ -93,7 +97,10 @@ class _WorkerOnboardingScreenState extends ConsumerState<WorkerOnboardingScreen>
       _longitude = position.longitude;
 
       final mapsService = GoogleMapsService();
-      final address = await mapsService.reverseGeocode(position.latitude, position.longitude);
+      final address = await mapsService.reverseGeocode(
+        position.latitude,
+        position.longitude,
+      );
 
       if (mounted && address != null && address.isNotEmpty) {
         setState(() {
@@ -143,7 +150,6 @@ class _WorkerOnboardingScreenState extends ConsumerState<WorkerOnboardingScreen>
     try {
       final workerFeedNotifier = ref.read(workerFeedProvider.notifier);
 
-      // Save onboarding details to profile via backend call
       await workerFeedNotifier.updateWorkerProfile(
         fullName: ref.read(authProvider).user?.fullName ?? 'Worker',
         phoneNumber: ref.read(authProvider).user?.phoneNumber ?? '',
@@ -157,7 +163,6 @@ class _WorkerOnboardingScreenState extends ConsumerState<WorkerOnboardingScreen>
         experienceYears: int.tryParse(_experienceController.text.trim()) ?? 0,
       );
 
-      // Refresh the feed & worker profile details to pop onboarding
       await workerFeedNotifier.refresh();
     } catch (e) {
       debugPrint('Error saving onboarding: $e');
@@ -170,15 +175,15 @@ class _WorkerOnboardingScreenState extends ConsumerState<WorkerOnboardingScreen>
         if (e is DioException && e.response?.data != null) {
           final data = e.response?.data;
           if (data is Map && data.containsKey('message')) {
-            errorMessage = data['message'];
+            errorMessage = data['message'].toString();
           } else {
-            errorMessage = 'Server Error: $data';
+            errorMessage = 'Server error: $data';
           }
         }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(errorMessage),
-            backgroundColor: Colors.red.shade600,
+            backgroundColor: context.sevaColors.danger,
           ),
         );
       }
@@ -191,55 +196,64 @@ class _WorkerOnboardingScreenState extends ConsumerState<WorkerOnboardingScreen>
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: c.bodyBg,
       body: SafeArea(
-        child: _currentStep == 1 ? _buildStep1() : _buildStep2(),
+        child: AnimatedSwitcher(
+          duration: SevaMotion.medium,
+          switchInCurve: SevaMotion.easeOut,
+          switchOutCurve: SevaMotion.easeOut,
+          child: KeyedSubtree(
+            key: ValueKey(_currentStep),
+            child: _currentStep == 1 ? _buildStep1(c) : _buildStep2(c),
+          ),
+        ),
       ),
     );
   }
 
-  // ── STEP 1: CATEGORY SELECTION ─────────────────────────────────────────────
-  Widget _buildStep1() {
+  Widget _buildStep1(SevaLinkColors c) {
     return Padding(
-      padding: const EdgeInsets.all(24.0),
+      padding: const EdgeInsets.all(24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 20),
-          const Text(
+          const SizedBox(height: 12),
+          Text(
             'Choose your field',
             style: TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF111827),
+              fontSize: 26,
+              fontWeight: FontWeight.w600,
+              color: c.textPrimary,
+              letterSpacing: -0.4,
             ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Select your main category or specialization to continue. This helps us match you with the right jobs.',
+          Text(
+            'Select your main category or specialization to continue. This helps match you with relevant jobs.',
             style: TextStyle(
-              fontSize: 15,
-              color: Color(0xFF6B7280),
-              height: 1.4,
+              fontSize: 14,
+              color: c.textSecondary,
+              height: 1.45,
             ),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 28),
           Expanded(
             child: GridView.builder(
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 2,
-                crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
-                childAspectRatio: 1.1,
+                crossAxisSpacing: 14,
+                mainAxisSpacing: 14,
+                childAspectRatio: 1.15,
               ),
               itemCount: _categories.length,
               itemBuilder: (context, index) {
                 final cat = _categories[index];
                 final isSelected = _selectedCategoryId == cat['id'];
-                return GestureDetector(
+                return SevaTapScale(
                   onTap: () {
                     setState(() {
                       _selectedCategoryId = cat['id'] as int;
@@ -247,39 +261,42 @@ class _WorkerOnboardingScreenState extends ConsumerState<WorkerOnboardingScreen>
                     });
                   },
                   child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
+                    duration: SevaMotion.fast,
+                    curve: SevaMotion.easeOut,
                     decoration: BoxDecoration(
-                      color: isSelected ? Colors.white : cat['color'] as Color,
-                      borderRadius: BorderRadius.circular(20),
+                      color: isSelected ? c.accentSoft : c.cardBg,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusCard),
                       border: Border.all(
-                        color: isSelected ? const Color(0xFF2A9134) : Colors.transparent,
-                        width: 2,
+                        color: isSelected ? c.accent : c.border,
+                        width: isSelected ? 1.5 : 1,
                       ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: isSelected 
-                              ? const Color(0xFF2A9134).withValues(alpha: 0.1)
-                              : Colors.black.withValues(alpha: 0.02),
-                          blurRadius: 10,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
                     ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          cat['icon'] as IconData,
-                          size: 36,
-                          color: isSelected ? const Color(0xFF2A9134) : cat['iconColor'] as Color,
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? c.accent.withValues(alpha: 0.14)
+                                : c.cardBg2,
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusControl),
+                          ),
+                          child: Icon(
+                            cat['icon'] as IconData,
+                            size: 26,
+                            color: isSelected ? c.accent : c.textSecondary,
+                          ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         Text(
                           cat['name'] as String,
                           style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: isSelected ? const Color(0xFF2A9134) : const Color(0xFF1F2937),
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: isSelected ? c.accent : c.textPrimary,
                           ),
                         ),
                       ],
@@ -289,198 +306,169 @@ class _WorkerOnboardingScreenState extends ConsumerState<WorkerOnboardingScreen>
               },
             ),
           ),
-          SizedBox(
-            height: 56,
-            child: ElevatedButton(
-              onPressed: _selectedCategoryId == null
-                  ? null
-                  : () => setState(() => _currentStep = 2),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2A9134),
-                disabledBackgroundColor: Colors.grey.shade300,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 0,
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Continue',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-                  ),
-                  SizedBox(width: 8),
-                  Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 18),
-                ],
-              ),
-            ),
+          const SizedBox(height: 12),
+          SevaButton(
+            label: 'Continue',
+            icon: LucideIcons.arrowRight,
+            onPressed: _selectedCategoryId == null
+                ? null
+                : () => setState(() => _currentStep = 2),
           ),
         ],
       ),
     );
   }
 
-  // ── STEP 2: PROFILE DETAILS (LOCATION, RATE, BIO) ─────────────────────────
-  Widget _buildStep2() {
+  InputDecoration _inputDecoration(
+    SevaLinkColors c, {
+    required String hint,
+    required IconData icon,
+    Widget? suffixIcon,
+  }) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: c.textMuted, fontSize: 14),
+      prefixIcon: Icon(icon, color: c.accent, size: 18),
+      suffixIcon: suffixIcon,
+      filled: true,
+      fillColor: c.inputFill,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        borderSide: BorderSide(color: c.border, width: 1),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        borderSide: BorderSide(color: c.accent, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        borderSide: BorderSide(color: c.danger, width: 1.5),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        borderSide: BorderSide(color: c.danger, width: 1.5),
+      ),
+    );
+  }
+
+  Widget _buildStep2(SevaLinkColors c) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(24.0),
+      padding: const EdgeInsets.all(24),
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SizedBox(height: 10),
             Row(
               children: [
                 IconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF1F2937), size: 20),
+                  icon: Icon(LucideIcons.arrowLeft, color: c.textPrimary, size: 20),
                   onPressed: () => setState(() => _currentStep = 1),
+                  tooltip: 'Back',
                 ),
                 const Spacer(),
               ],
             ),
-            const SizedBox(height: 10),
-            const Text(
-              'Set Up Your Profile',
+            const SizedBox(height: 8),
+            Text(
+              'Set up your profile',
               style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF111827),
+                fontSize: 26,
+                fontWeight: FontWeight.w600,
+                color: c.textPrimary,
+                letterSpacing: -0.4,
               ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
               'Complete your details for ${_selectedCategoryName ?? "Worker"}. These details will be visible to clients.',
-              style: const TextStyle(
-                fontSize: 15,
-                color: Color(0xFF6B7280),
-                height: 1.4,
+              style: TextStyle(
+                fontSize: 14,
+                color: c.textSecondary,
+                height: 1.45,
               ),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 32),
-
-            // Location Selector
-            const Text(
-              'Work Location *',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF374151)),
+            const SizedBox(height: 28),
+            Text(
+              'Work location *',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: c.textPrimary,
+              ),
             ),
             const SizedBox(height: 8),
             TextFormField(
               controller: _locationController,
               readOnly: true,
               onTap: _selectLocation,
-              style: const TextStyle(color: Color(0xFF1F2937), fontSize: 16),
-              decoration: InputDecoration(
-                hintText: _isLoadingLocation ? 'Retrieving current location...' : 'Tap to select location',
-                hintStyle: TextStyle(color: Colors.grey.shade600, fontSize: 14),
-                prefixIcon: const Icon(Icons.location_on_outlined, color: Color(0xFF2A9134), size: 20),
+              style: TextStyle(color: c.textPrimary, fontSize: 15),
+              decoration: _inputDecoration(
+                c,
+                hint: _isLoadingLocation
+                    ? 'Retrieving current location...'
+                    : 'Tap to select location',
+                icon: LucideIcons.mapPin,
                 suffixIcon: _isLoadingLocation
-                    ? const Padding(
-                        padding: EdgeInsets.all(12.0),
+                    ? Padding(
+                        padding: const EdgeInsets.all(12),
                         child: SizedBox(
-                          width: 16, height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2A9134)),
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: c.accent,
+                          ),
                         ),
                       )
                     : null,
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Color(0xFF2A9134), width: 1.0),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Color(0xFF2A9134), width: 2.0),
-                ),
-                errorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Colors.red, width: 1.5),
-                ),
-                focusedErrorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Colors.red, width: 2.0),
-                ),
               ),
-              validator: (val) => val == null || val.isEmpty ? 'Work location is required' : null,
+              validator: (val) =>
+                  val == null || val.isEmpty ? 'Work location is required' : null,
             ),
-            const SizedBox(height: 20),
-
-            // Hourly Rate Input
-            const Text(
-              'Hourly Rate (LKR) *',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF374151)),
+            const SizedBox(height: 18),
+            Text(
+              'Hourly rate (LKR) *',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: c.textPrimary,
+              ),
             ),
             const SizedBox(height: 8),
             TextFormField(
               controller: _rateController,
               keyboardType: TextInputType.number,
-              style: const TextStyle(color: Color(0xFF1F2937), fontSize: 16),
-              decoration: InputDecoration(
-                hintText: 'e.g., 2,500',
-                hintStyle: TextStyle(color: Colors.grey.shade600, fontSize: 14),
-                prefixIcon: const Icon(Icons.payments_outlined, color: Color(0xFF2A9134), size: 20),
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Color(0xFF2A9134), width: 1.0),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Color(0xFF2A9134), width: 2.0),
-                ),
-                errorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Colors.red, width: 1.5),
-                ),
-                focusedErrorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Colors.red, width: 2.0),
-                ),
+              style: TextStyle(color: c.textPrimary, fontSize: 15),
+              decoration: _inputDecoration(
+                c,
+                hint: 'e.g., 2500',
+                icon: LucideIcons.banknote,
               ),
-              validator: (val) => val == null || val.isEmpty ? 'Hourly rate is required' : null,
+              validator: (val) =>
+                  val == null || val.isEmpty ? 'Hourly rate is required' : null,
             ),
-            const SizedBox(height: 20),
-
-            // Experience Input
-            const Text(
-              'Experience (Years) *',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF374151)),
+            const SizedBox(height: 18),
+            Text(
+              'Experience (years) *',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: c.textPrimary,
+              ),
             ),
             const SizedBox(height: 8),
             TextFormField(
               controller: _experienceController,
               keyboardType: TextInputType.number,
-              style: const TextStyle(color: Color(0xFF1F2937), fontSize: 16),
-              decoration: InputDecoration(
-                hintText: 'e.g., 5',
-                hintStyle: TextStyle(color: Colors.grey.shade600, fontSize: 14),
-                prefixIcon: const Icon(Icons.work_outline_rounded, color: Color(0xFF2A9134), size: 20),
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Color(0xFF2A9134), width: 1.0),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Color(0xFF2A9134), width: 2.0),
-                ),
-                errorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Colors.red, width: 1.5),
-                ),
-                focusedErrorBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Colors.red, width: 2.0),
-                ),
+              style: TextStyle(color: c.textPrimary, fontSize: 15),
+              decoration: _inputDecoration(
+                c,
+                hint: 'e.g., 5',
+                icon: LucideIcons.briefcase,
               ),
               validator: (val) {
                 if (val == null || val.isEmpty) return 'Experience is required';
@@ -490,57 +478,31 @@ class _WorkerOnboardingScreenState extends ConsumerState<WorkerOnboardingScreen>
                 return null;
               },
             ),
-            const SizedBox(height: 20),
-
-            // Bio Input (Optional)
-            const Text(
-              'Bio / About Me (Optional)',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF374151)),
+            const SizedBox(height: 18),
+            Text(
+              'Bio / about me (optional)',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                color: c.textPrimary,
+              ),
             ),
             const SizedBox(height: 8),
             TextFormField(
               controller: _bioController,
               maxLines: 4,
-              style: const TextStyle(color: Color(0xFF1F2937), fontSize: 16),
-              decoration: InputDecoration(
-                hintText: 'Describe your skills, work experience, and expertise...',
-                hintStyle: TextStyle(color: Colors.grey.shade600, fontSize: 14),
-                prefixIcon: const Icon(Icons.notes_rounded, color: Color(0xFF2A9134), size: 20),
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Color(0xFF2A9134), width: 1.0),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  borderSide: const BorderSide(color: Color(0xFF2A9134), width: 2.0),
-                ),
+              style: TextStyle(color: c.textPrimary, fontSize: 15),
+              decoration: _inputDecoration(
+                c,
+                hint: 'Describe your skills, work experience, and expertise...',
+                icon: LucideIcons.fileText,
               ),
             ),
-            const SizedBox(height: 40),
-
-            // Submit Button
-            SizedBox(
-              height: 56,
-              child: ElevatedButton(
-                onPressed: _isSaving ? null : _saveOnboardingDetails,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF054A29),
-                  disabledBackgroundColor: Colors.grey.shade300,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 0,
-                ),
-                child: _isSaving
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text(
-                        'Finish Setup',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-                      ),
-              ),
+            const SizedBox(height: 32),
+            SevaButton(
+              label: 'Finish setup',
+              loading: _isSaving,
+              onPressed: _isSaving ? null : _saveOnboardingDetails,
             ),
           ],
         ),

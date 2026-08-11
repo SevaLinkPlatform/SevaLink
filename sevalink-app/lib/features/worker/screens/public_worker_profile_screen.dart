@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../../providers/auth_provider.dart';
 import '../../../core/constants/api_endpoints.dart';
+import '../../../core/themes/app_theme.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 
 class PublicWorkerProfileScreen extends ConsumerStatefulWidget {
   final int workerId;
@@ -38,6 +41,7 @@ class _PublicWorkerProfileScreenState
           _worker = results[0].data as Map<String, dynamic>?;
           _reviews = results[1].data is List ? results[1].data as List : [];
           _isLoading = false;
+          _error = null;
         });
       }
     } catch (e) {
@@ -59,30 +63,32 @@ class _PublicWorkerProfileScreenState
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
+
     if (_isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: Color(0xFF2A9134))),
+      return Scaffold(
+        backgroundColor: c.bodyBg,
+        appBar: const SevaAppBar(title: 'Worker profile', showBack: true),
+        body: Center(child: CircularProgressIndicator(color: c.accent)),
       );
     }
 
     if (_error != null || _worker == null) {
       return Scaffold(
-        appBar: AppBar(
-          backgroundColor: const Color(0xFF2A9134),
-          foregroundColor: Colors.white,
-          title: const Text('Worker Profile'),
-        ),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline, color: Colors.red, size: 48),
-              const SizedBox(height: 12),
-              Text('Could not load profile', style: TextStyle(color: Colors.grey.shade700)),
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: _fetchWorker, child: const Text('Retry')),
-            ],
-          ),
+        backgroundColor: c.bodyBg,
+        appBar: const SevaAppBar(title: 'Worker profile', showBack: true),
+        body: SevaEmptyState(
+          icon: LucideIcons.alertCircle,
+          title: 'Could not load profile',
+          message: 'Please check your connection and try again',
+          actionLabel: 'Retry',
+          onAction: () {
+            setState(() {
+              _isLoading = true;
+              _error = null;
+            });
+            _fetchWorker();
+          },
         ),
       );
     }
@@ -92,10 +98,7 @@ class _PublicWorkerProfileScreenState
     final phone = user['phoneNumber'] ?? '';
     final location = user['location'] ?? '';
     final email = user['email'] ?? '';
-    String? avatarUrl = user['profileImageUrl'] as String?;
-    if (avatarUrl != null && avatarUrl.isNotEmpty) {
-      avatarUrl = ApiEndpoints.rewriteImageUrl(avatarUrl);
-    }
+    final avatarUrl = user['profileImageUrl'] as String?;
 
     final rating = (_worker!['rating'] ?? 0.0).toDouble();
     final totalJobs = _worker!['totalJobs'] ?? 0;
@@ -110,7 +113,7 @@ class _PublicWorkerProfileScreenState
       if (match != null) {
         return int.tryParse(match.group(1) ?? '1') ?? 1;
       }
-      return 1; // default fallback
+      return 1;
     }();
     final skills = (_worker!['skills'] ?? '') as String;
     final hourlyRateVal = _worker!['hourlyRate'];
@@ -119,432 +122,269 @@ class _PublicWorkerProfileScreenState
         ? (_worker!['category']['name'] ?? '')
         : '';
 
-    final initials = name.isNotEmpty ? name[0].toUpperCase() : 'W';
-
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      body: Stack(
-        children: [
-          // Orange header background
-          Positioned(
-            top: 0, left: 0, right: 0,
-            height: 220,
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [Color(0xFF2A9134), Color(0xFF5BBA6F)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-            ),
-          ),
-
-          SafeArea(
-            child: Column(
-              children: [
-                // App bar
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  child: Row(
+      backgroundColor: c.bodyBg,
+      appBar: const SevaAppBar(title: 'Worker profile', showBack: true),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+        child: Column(
+          children: [
+            SevaCard(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      IconButton(
-                        icon: const Icon(Icons.arrow_back, color: Colors.white),
-                        onPressed: () => Navigator.pop(context),
+                      SevaAvatar(
+                        imageUrl: avatarUrl,
+                        name: name,
+                        radius: 36,
+                        verified: true,
                       ),
-                      const Expanded(
-                        child: Text(
-                          'Worker Profile',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 48),
-                    ],
-                  ),
-                ),
-
-                Expanded(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 16),
-
-                        // Profile card
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Container(
-                            padding: const EdgeInsets.all(24),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(24),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.08),
-                                  blurRadius: 24,
-                                  offset: const Offset(0, 12),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            if (categoryName.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              SevaStatusBadge(
+                                label: categoryName,
+                                tone: SevaStatusTone.accent,
+                              ),
+                            ],
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Icon(LucideIcons.star,
+                                    color: c.warning, size: 15),
+                                const SizedBox(width: 4),
+                                Text(
+                                  rating.toStringAsFixed(1),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textPrimary,
+                                    fontFeatures: AppTheme.tabularFigures,
+                                  ),
+                                ),
+                                Text(
+                                  ' ($totalJobs reviews)',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: c.textSecondary,
+                                  ),
                                 ),
                               ],
                             ),
-                            child: Column(
-                              children: [
-                                // Avatar + name row
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Stack(
-                                      children: [
-                                        ClipRRect(
-                                          borderRadius: BorderRadius.circular(20),
-                                          child: avatarUrl != null && avatarUrl.isNotEmpty
-                                              ? Image.network(
-                                                  avatarUrl,
-                                                  width: 90,
-                                                  height: 90,
-                                                  fit: BoxFit.cover,
-                                                  errorBuilder: (ctx, err, stack) =>
-                                                      _buildInitialAvatar(initials, 90),
-                                                )
-                                              : _buildInitialAvatar(initials, 90),
-                                        ),
-                                        Positioned(
-                                          right: -4,
-                                          bottom: -4,
-                                          child: Container(
-                                            decoration: const BoxDecoration(
-                                              color: Colors.white,
-                                              shape: BoxShape.circle,
-                                            ),
-                                            padding: const EdgeInsets.all(2),
-                                            child: const Icon(
-                                              Icons.verified,
-                                              color: Color(0xFF2A9134),
-                                              size: 22,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            name,
-                                            style: const TextStyle(
-                                              fontSize: 20,
-                                              fontWeight: FontWeight.bold,
-                                              color: Color(0xFF1F2937),
-                                            ),
-                                          ),
-                                          if (categoryName.isNotEmpty) ...[
-                                            const SizedBox(height: 4),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(
-                                                  horizontal: 10, vertical: 3),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFFE8F8EE),
-                                                borderRadius: BorderRadius.circular(12),
-                                              ),
-                                              child: Text(
-                                                categoryName,
-                                                style: const TextStyle(
-                                                  color: Color(0xFF2A9134),
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                          const SizedBox(height: 8),
-                                          Row(
-                                            children: [
-                                              const Icon(Icons.star,
-                                                  color: Color(0xFF2A9134), size: 16),
-                                              const SizedBox(width: 4),
-                                              Text(
-                                                rating.toStringAsFixed(1),
-                                                style: const TextStyle(
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Color(0xFF1F2937),
-                                                ),
-                                              ),
-                                              Text(
-                                                ' ($totalJobs reviews)',
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  color: Colors.grey.shade500,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          if (location.isNotEmpty) ...[
-                                            const SizedBox(height: 6),
-                                            Row(
-                                              children: [
-                                                Icon(Icons.location_on_outlined,
-                                                    size: 14,
-                                                    color: Colors.grey.shade500),
-                                                const SizedBox(width: 4),
-                                                Expanded(
-                                                  child: Text(
-                                                    location,
-                                                    style: TextStyle(
-                                                        fontSize: 13,
-                                                        color: Colors.grey.shade500),
-                                                    overflow: TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
-                                        ],
+                            if (location.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Icon(LucideIcons.mapPin,
+                                      size: 13, color: c.textMuted),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      location,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        color: c.textSecondary,
                                       ),
-                                    ),
-                                  ],
-                                ),
-
-                                // Call button if phone available
-                                if (phone.isNotEmpty) ...[
-                                  const SizedBox(height: 16),
-                                  Divider(color: Colors.grey.shade100),
-                                  const SizedBox(height: 12),
-                                  SizedBox(
-                                    width: double.infinity,
-                                    child: ElevatedButton.icon(
-                                      onPressed: () => _callWorker(phone),
-                                      icon: const Icon(Icons.phone, color: Colors.white, size: 18),
-                                      label: Text(
-                                        'Call $phone',
-                                        style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.bold),
-                                      ),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(0xFF054A29),
-                                        padding: const EdgeInsets.symmetric(vertical: 14),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        elevation: 0,
-                                      ),
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                 ],
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // Stats row
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Row(
-                            children: [
-                              _buildStatCard(
-                                  Icons.work_outline, '$experienceYears yrs', 'Experience'),
-                              const SizedBox(width: 12),
-                              _buildStatCard(
-                                  Icons.check_circle_outline, '$totalJobs', 'Jobs Done'),
-                              if (hourlyRate.isNotEmpty) ...[
-                                const SizedBox(width: 12),
-                                _buildStatCard(
-                                    Icons.payments_outlined,
-                                    'Rs.$hourlyRate/hr',
-                                    'Rate'),
-                              ],
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 16),
-
-                        // Skills
-                        if (skills.isNotEmpty) ...[
-                          _buildSection(
-                            'Skills',
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: skills
-                                  .split(',')
-                                  .map((s) => s.trim())
-                                  .where((s) => s.isNotEmpty)
-                                  .map((s) => Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 12, vertical: 6),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFE8F8EE),
-                                          borderRadius: BorderRadius.circular(20),
-                                          border: Border.all(
-                                              color: const Color(0xFF5BBA6F)),
-                                        ),
-                                        child: Text(
-                                          s,
-                                          style: const TextStyle(
-                                            fontSize: 13,
-                                            color: Color(0xFF2A9134),
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ))
-                                  .toList(),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-
-                        // Bio
-                        if (bio.isNotEmpty) ...[
-                          _buildSection(
-                            'About',
-                            Text(
-                              bio,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.grey.shade700,
-                                height: 1.6,
                               ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-
-                        // Email (non-sensitive info)
-                        if (email.isNotEmpty)
-                          _buildSection(
-                            'Contact',
-                            Row(
-                              children: [
-                                const Icon(Icons.email_outlined,
-                                    color: Color(0xFF2A9134), size: 18),
-                                const SizedBox(width: 10),
-                                Text(email,
-                                    style: TextStyle(
-                                        fontSize: 14, color: Colors.grey.shade700)),
-                              ],
-                            ),
-                          ),
-
-                        const SizedBox(height: 16),
-
-                        // Rating Summary
-                        if (_reviews.isNotEmpty) ...[
-                          _buildRatingSummaryCard(),
-                          const SizedBox(height: 16),
-                        ],
-
-                        // Reviews list
-                        _buildReviewsSection(),
-
-                        const SizedBox(height: 40),
-                      ],
-                    ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
+                  if (phone.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Divider(height: 1, color: c.divider),
+                    const SizedBox(height: 14),
+                    SevaButton(
+                      label: 'Call $phone',
+                      icon: LucideIcons.phone,
+                      onPressed: () => _callWorker(phone),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                _buildStatCard(
+                  c,
+                  LucideIcons.briefcase,
+                  '$experienceYears yrs',
+                  'Experience',
                 ),
+                const SizedBox(width: 10),
+                _buildStatCard(
+                  c,
+                  LucideIcons.checkCircle2,
+                  '$totalJobs',
+                  'Jobs done',
+                ),
+                if (hourlyRate.isNotEmpty) ...[
+                  const SizedBox(width: 10),
+                  _buildStatCard(
+                    c,
+                    LucideIcons.wallet,
+                    'Rs.$hourlyRate/hr',
+                    'Rate',
+                  ),
+                ],
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInitialAvatar(String initials, double size) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF2A9134), Color(0xFF054A29)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Center(
-        child: Text(
-          initials,
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: size * 0.33,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatCard(IconData icon, String value, String label) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
+            const SizedBox(height: 14),
+            if (skills.isNotEmpty) ...[
+              _buildSection(
+                c,
+                'Skills',
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: skills
+                      .split(',')
+                      .map((s) => s.trim())
+                      .where((s) => s.isNotEmpty)
+                      .map(
+                        (s) => Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.cardBg2,
+                            borderRadius:
+                                BorderRadius.circular(AppTheme.radiusTag),
+                            border: Border.all(color: c.border),
+                          ),
+                          child: Text(
+                            s,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: c.textPrimary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (bio.isNotEmpty) ...[
+              _buildSection(
+                c,
+                'About',
+                Text(
+                  bio,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: c.textSecondary,
+                    height: 1.6,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (email.isNotEmpty) ...[
+              _buildSection(
+                c,
+                'Contact',
+                Row(
+                  children: [
+                    Icon(LucideIcons.mail, color: c.accent, size: 17),
+                    const SizedBox(width: 10),
+                    Text(
+                      email,
+                      style: TextStyle(fontSize: 14, color: c.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
+            if (_reviews.isNotEmpty) ...[
+              _buildRatingSummaryCard(c),
+              const SizedBox(height: 14),
+            ],
+            _buildReviewsSection(c),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildStatCard(
+    SevaLinkColors c,
+    IconData icon,
+    String value,
+    String label,
+  ) {
+    return Expanded(
+      child: SevaCard(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
         child: Column(
           children: [
-            Icon(icon, color: const Color(0xFF2A9134), size: 22),
+            Icon(icon, color: c.accent, size: 20),
             const SizedBox(height: 6),
-            Text(value,
-                style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                    color: Color(0xFF1F2937))),
+            Text(
+              value,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+                color: c.textPrimary,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             const SizedBox(height: 2),
-            Text(label,
-                style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+            Text(
+              label,
+              style: TextStyle(fontSize: 11, color: c.textMuted),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildSection(String title, Widget child) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
+  Widget _buildSection(SevaLinkColors c, String title, Widget child) {
+    return SizedBox(
+      width: double.infinity,
+      child: SevaCard(
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1F2937),
+                fontWeight: FontWeight.w600,
+                color: c.textPrimary,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             child,
           ],
         ),
@@ -552,10 +392,8 @@ class _PublicWorkerProfileScreenState
     );
   }
 
-  // Rating Summary Card
-  Widget _buildRatingSummaryCard() {
-    // Tally up star counts
-    final counts = [0, 0, 0, 0, 0]; // index 0 = 1★ … index 4 = 5★
+  Widget _buildRatingSummaryCard(SevaLinkColors c) {
+    final counts = [0, 0, 0, 0, 0];
     double total = 0;
     for (final review in _reviews) {
       final r = (review['rating'] as num?)?.toInt() ?? 0;
@@ -567,155 +405,132 @@ class _PublicWorkerProfileScreenState
     final avg = _reviews.isEmpty ? 0.0 : total / _reviews.length;
     final maxCount = counts.reduce((a, b) => a > b ? a : b);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+    return SevaCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Ratings and reviews',
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: c.textPrimary,
             ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Ratings & Reviews',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1F2937)),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                // Big average score
-                Column(
-                  children: [
-                    Text(
-                      avg.toStringAsFixed(1),
-                      style: const TextStyle(
-                        fontSize: 48,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1F2937),
-                        height: 1,
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Column(
+                children: [
+                  Text(
+                    avg.toStringAsFixed(1),
+                    style: TextStyle(
+                      fontSize: 42,
+                      fontWeight: FontWeight.w600,
+                      color: c.textPrimary,
+                      height: 1,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: List.generate(
+                      5,
+                      (i) => Icon(
+                        i < avg.round()
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        color: c.warning,
+                        size: 16,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: List.generate(5, (i) => Icon(
-                        i < avg.round() ? Icons.star_rounded : Icons.star_outline_rounded,
-                        color: const Color(0xFFF59E0B),
-                        size: 18,
-                      )),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${_reviews.length} ${_reviews.length == 1 ? 'review' : 'reviews'}',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 20),
-                // Breakdown bars (5★ → 1★)
-                Expanded(
-                  child: Column(
-                    children: List.generate(5, (i) {
-                      final starLabel = 5 - i;
-                      final count = counts[starLabel - 1];
-                      final fraction = maxCount == 0 ? 0.0 : count / maxCount;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(
-                          children: [
-                            Text(
-                              '$starLabel',
-                              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 13),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(4),
-                                child: LinearProgressIndicator(
-                                  value: fraction,
-                                  backgroundColor: Colors.grey.shade100,
-                                  valueColor: const AlwaysStoppedAnimation(Color(0xFF2A9134)),
-                                  minHeight: 8,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            SizedBox(
-                              width: 20,
-                              child: Text(
-                                '$count',
-                                style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                                textAlign: TextAlign.right,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }),
                   ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${_reviews.length} ${_reviews.length == 1 ? 'review' : 'reviews'}',
+                    style: TextStyle(fontSize: 12, color: c.textMuted),
+                  ),
+                ],
+              ),
+              const SizedBox(width: 20),
+              Expanded(
+                child: Column(
+                  children: List.generate(5, (i) {
+                    final starLabel = 5 - i;
+                    final count = counts[starLabel - 1];
+                    final fraction = maxCount == 0 ? 0.0 : count / maxCount;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(
+                        children: [
+                          Text(
+                            '$starLabel',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: c.textSecondary,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.star_rounded, color: c.warning, size: 13),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(4),
+                              child: LinearProgressIndicator(
+                                value: fraction,
+                                backgroundColor: c.cardBg2,
+                                valueColor: AlwaysStoppedAnimation(c.accent),
+                                minHeight: 7,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          SizedBox(
+                            width: 20,
+                            child: Text(
+                              '$count',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textMuted,
+                                fontFeatures: AppTheme.tabularFigures,
+                              ),
+                              textAlign: TextAlign.right,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
 
-  //  Reviews List Section
-  Widget _buildReviewsSection() {
+  Widget _buildReviewsSection(SevaLinkColors c) {
     if (_reviews.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 4)),
-            ],
-          ),
-          child: Column(
-            children: [
-              Icon(Icons.rate_review_outlined, size: 40, color: Colors.grey.shade300),
-              const SizedBox(height: 10),
-              Text(
-                'No reviews yet',
-                style: TextStyle(color: Colors.grey.shade500, fontSize: 14),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Be the first to review this worker!',
-                style: TextStyle(color: Colors.grey.shade400, fontSize: 12),
-              ),
-            ],
-          ),
+      return const SevaCard(
+        padding: EdgeInsets.all(16),
+        child: SevaEmptyState(
+          icon: LucideIcons.messageSquare,
+          title: 'No reviews yet',
+          message: 'No reviews have been posted yet',
         ),
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Column(
-        children: _reviews.map((review) => _buildReviewCard(review)).toList(),
-      ),
+    return Column(
+      children: _reviews.map((review) => _buildReviewCard(c, review)).toList(),
     );
   }
 
-  Widget _buildReviewCard(dynamic review) {
+  Widget _buildReviewCard(SevaLinkColors c, dynamic review) {
     final client = review['client'] as Map? ?? {};
     final clientName = client['fullName'] as String? ?? 'Client';
     final rating = (review['rating'] as num?)?.toInt() ?? 0;
@@ -726,101 +541,104 @@ class _PublicWorkerProfileScreenState
         : <String>[];
     final createdAt = review['createdAt'] as String?;
     final dateLabel = _formatRelativeDate(createdAt);
-    final initials = clientName.isNotEmpty ? clientName[0].toUpperCase() : 'C';
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 4)),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              // Avatar
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: const Color(0xFFE8F8EE),
-                child: Text(
-                  initials,
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2A9134), fontSize: 16),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      clientName,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1F2937)),
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        ...List.generate(5, (i) => Icon(
-                          i < rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                          color: const Color(0xFFF59E0B),
-                          size: 14,
-                        )),
-                        const SizedBox(width: 6),
-                        Text(
-                          dateLabel,
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SevaCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                SevaAvatar(name: clientName, radius: 18),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        clientName,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                          color: c.textPrimary,
                         ),
-                      ],
-                    ),
-                  ],
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          ...List.generate(
+                            5,
+                            (i) => Icon(
+                              i < rating
+                                  ? Icons.star_rounded
+                                  : Icons.star_outline_rounded,
+                              color: c.warning,
+                              size: 14,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            dateLabel,
+                            style: TextStyle(fontSize: 11, color: c.textMuted),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (comment.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                comment,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: c.textSecondary,
+                  height: 1.5,
                 ),
               ),
             ],
-          ),
-          if (comment.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              comment,
-              style: TextStyle(fontSize: 13, color: Colors.grey.shade700, height: 1.5),
-            ),
-          ],
-          // Photo thumbnails
-          if (photoFileNames.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: photoFileNames.map((fileName) {
-                  final url = ApiEndpoints.rewriteImageUrl(
-                    '${ApiEndpoints.baseUrl.replaceAll('/api', '')}/api/public/uploads/$fileName',
-                  );
-                  return Container(
-                    margin: const EdgeInsets.only(right: 8),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.network(
-                        url,
-                        width: 72,
-                        height: 72,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
+            if (photoFileNames.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: photoFileNames.map((fileName) {
+                    final url = ApiEndpoints.rewriteImageUrl(
+                      '${ApiEndpoints.baseUrl.replaceAll('/api', '')}/api/public/uploads/$fileName',
+                    );
+                    return Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      child: ClipRRect(
+                        borderRadius:
+                            BorderRadius.circular(AppTheme.radiusControl),
+                        child: Image.network(
+                          url,
                           width: 72,
                           height: 72,
-                          color: Colors.grey.shade100,
-                          child: const Icon(Icons.broken_image_outlined, color: Colors.grey),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Container(
+                            width: 72,
+                            height: 72,
+                            color: c.cardBg2,
+                            child: Icon(
+                              LucideIcons.imageOff,
+                              color: c.textMuted,
+                              size: 20,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  );
-                }).toList(),
+                    );
+                  }).toList(),
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -832,7 +650,9 @@ class _PublicWorkerProfileScreenState
       final diff = DateTime.now().difference(dt);
       if (diff.inDays >= 365) return '${(diff.inDays / 365).floor()} yr ago';
       if (diff.inDays >= 30) return '${(diff.inDays / 30).floor()} mo ago';
-      if (diff.inDays >= 1) return '${diff.inDays} day${diff.inDays > 1 ? 's' : ''} ago';
+      if (diff.inDays >= 1) {
+        return '${diff.inDays} day${diff.inDays > 1 ? 's' : ''} ago';
+      }
       if (diff.inHours >= 1) return '${diff.inHours} hr ago';
       if (diff.inMinutes >= 1) return '${diff.inMinutes} min ago';
       return 'Just now';
@@ -841,4 +661,3 @@ class _PublicWorkerProfileScreenState
     }
   }
 }
-

@@ -1,16 +1,18 @@
-
 import 'dart:io';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:dio/dio.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as path;
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import '../../../providers/auth_provider.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/theme_provider.dart';
 import '../../../providers/worker_feed_provider.dart';
 import '../../../providers/worker_jobs_list_provider.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 import '../../jobs/screens/job_location_picker_screen.dart';
 
 class WorkerProfileScreen extends ConsumerStatefulWidget {
@@ -28,25 +30,22 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
   bool _isSaving = false;
   File? _profileImage;
 
-  // Controllers
-  late TextEditingController _nameController;
-  late TextEditingController _emailController;
-  late TextEditingController _phoneController;
-  late TextEditingController _locationController;
-  late TextEditingController _bioController;
-  late TextEditingController _skillsController;
-  late TextEditingController _rateController;
-  late TextEditingController _experienceController;
+  late final TextEditingController _nameController;
+  late final TextEditingController _emailController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _locationController;
+  late final TextEditingController _bioController;
+  late final TextEditingController _skillsController;
+  late final TextEditingController _rateController;
+  late final TextEditingController _experienceController;
+  late final TextEditingController _categoryDisplayController;
 
-  // Skill tags state
   List<String> _skillTags = [];
 
-  // Onboarding/Edit setup states
   int? _selectedCategoryId;
   double? _selectedLatitude;
   double? _selectedLongitude;
 
-  // My reviews (read-only)
   List<dynamic> _myReviews = [];
   bool _isLoadingReviews = false;
 
@@ -58,20 +57,35 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     final stats = ref.read(workerFeedProvider).stats;
 
     _nameController = TextEditingController(
-        text: stats.fullName.isNotEmpty ? stats.fullName : (user?.fullName ?? 'Worker'));
+      text: stats.fullName.isNotEmpty
+          ? stats.fullName
+          : (user?.fullName ?? 'Worker'),
+    );
     _emailController =
         TextEditingController(text: user?.email ?? 'worker@sevalink.lk');
     _phoneController = TextEditingController(
-        text: stats.phoneNumber.isNotEmpty ? stats.phoneNumber : (user?.phoneNumber ?? '+94 77 123 4567'));
+      text: stats.phoneNumber.isNotEmpty
+          ? stats.phoneNumber
+          : (user?.phoneNumber ?? '+94 77 123 4567'),
+    );
     _locationController = TextEditingController(
-        text: stats.location.isNotEmpty ? stats.location : 'Colombo, Sri Lanka');
+      text: stats.location.isNotEmpty ? stats.location : 'Colombo, Sri Lanka',
+    );
     _bioController = TextEditingController(
-        text: stats.bio.isNotEmpty ? stats.bio : 'Experienced electrician with 8+ years working on residential and commercial projects.');
+      text: stats.bio.isNotEmpty
+          ? stats.bio
+          : 'Experienced electrician with 8+ years working on residential and commercial projects.',
+    );
     _skillsController = TextEditingController();
     _rateController = TextEditingController(
-        text: stats.hourlyRate.isNotEmpty ? stats.hourlyRate : '2,500');
+      text: stats.hourlyRate.isNotEmpty ? stats.hourlyRate : '2,500',
+    );
     _experienceController = TextEditingController(
-        text: stats.experienceYears > 0 ? stats.experienceYears.toString() : '');
+      text: stats.experienceYears > 0 ? stats.experienceYears.toString() : '',
+    );
+    _categoryDisplayController = TextEditingController(
+      text: stats.categoryName ?? 'Not set',
+    );
 
     _skillTags = stats.skills.isNotEmpty
         ? List.from(stats.skills)
@@ -81,7 +95,6 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     _selectedLatitude = stats.latitude;
     _selectedLongitude = stats.longitude;
 
-    // Restore profile image from Riverpod state
     final extra = authState.profileExtra;
     if (extra.profileImagePath != null) {
       final file = File(extra.profileImagePath!);
@@ -90,9 +103,10 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
       }
     }
 
-    // Force refresh worker profile from backend on screen initialization
     Future.microtask(() async {
-      ref.read(workerFeedProvider.notifier).refresh();
+      if (!mounted) return;
+      await ref.read(workerFeedProvider.notifier).refresh();
+      if (!mounted) return;
       await _fetchMyReviews();
     });
   }
@@ -102,7 +116,10 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     setState(() => _isLoadingReviews = true);
     try {
       final stats = ref.read(workerFeedProvider).stats;
-      if (stats.workerId == null) return;
+      if (stats.workerId == null) {
+        if (mounted) setState(() => _isLoadingReviews = false);
+        return;
+      }
       final dio = ref.read(dioClientProvider).dio;
       final res = await dio.get('/reviews/worker/${stats.workerId}');
       if (mounted) {
@@ -119,9 +136,10 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => JobLocationPickerScreen(
-          initialLocation: (_selectedLatitude != null && _selectedLongitude != null)
-              ? LatLng(_selectedLatitude!, _selectedLongitude!)
-              : null,
+          initialLocation:
+              (_selectedLatitude != null && _selectedLongitude != null)
+                  ? LatLng(_selectedLatitude!, _selectedLongitude!)
+                  : null,
         ),
       ),
     );
@@ -145,6 +163,7 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     _skillsController.dispose();
     _rateController.dispose();
     _experienceController.dispose();
+    _categoryDisplayController.dispose();
     super.dispose();
   }
 
@@ -153,19 +172,19 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
       final appDir = await getApplicationDocumentsDirectory();
       final fileName = path.basename(tempPath);
       final savedImage = await File(tempPath).copy('${appDir.path}/$fileName');
-      
-      if (mounted) {
-        setState(() => _profileImage = savedImage);
-        
-        final bytes = await savedImage.readAsBytes();
-        await ref.read(workerFeedProvider.notifier).uploadWorkerProfileImage(
-          savedImage.path,
-          fileName,
-          bytes,
-        );
 
-        ref.read(authProvider.notifier).updateProfileImage(savedImage.path);
-      }
+      if (!mounted) return;
+      setState(() => _profileImage = savedImage);
+
+      final bytes = await savedImage.readAsBytes();
+      if (!mounted) return;
+      await ref.read(workerFeedProvider.notifier).uploadWorkerProfileImage(
+            savedImage.path,
+            fileName,
+            bytes,
+          );
+      if (!mounted) return;
+      ref.read(authProvider.notifier).updateProfileImage(savedImage.path);
     } catch (e) {
       debugPrint('Error saving profile image: $e');
     }
@@ -173,66 +192,68 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
 
   Future<void> _pickProfileImage() async {
     final picker = ImagePicker();
+    final c = context.sevaColors;
     await showModalBottomSheet(
       context: context,
+      backgroundColor: c.cardBg,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppTheme.radiusSheet),
+        ),
       ),
-      builder: (_) => SafeArea(
+      builder: (sheetCtx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Drag handle
               Container(
                 width: 40,
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: c.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              const Text(
-                'Profile Picture',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              Text(
+                'Profile picture',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: c.textPrimary,
+                ),
               ),
               const SizedBox(height: 12),
-
-              // View — only when a photo is already set
               if (_profileImage != null)
                 ListTile(
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE8F8EE),
-                      borderRadius: BorderRadius.circular(10),
+                      color: c.accentSoft,
+                      borderRadius:
+                          BorderRadius.circular(AppTheme.radiusControl),
                     ),
-                    child: const Icon(Icons.visibility_rounded,
-                        color: Color(0xFF2A9134)),
+                    child: Icon(LucideIcons.eye, color: c.accent, size: 18),
                   ),
-                  title: const Text('View Profile Picture'),
+                  title: const Text('View profile picture'),
                   onTap: () {
-                    Navigator.pop(context);
+                    Navigator.pop(sheetCtx);
                     _viewProfileImage();
                   },
                 ),
-
-              // Choose from Gallery
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8F5F2),
-                    borderRadius: BorderRadius.circular(10),
+                    color: c.accentSoft,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                   ),
-                  child: const Icon(Icons.photo_library_rounded,
-                      color: Color(0xFF054A29)),
+                  child: Icon(LucideIcons.image, color: c.accent, size: 18),
                 ),
-                title: const Text('Choose from Gallery'),
+                title: const Text('Choose from gallery'),
                 onTap: () async {
-                  Navigator.pop(context);
+                  Navigator.pop(sheetCtx);
                   final picked = await picker.pickImage(
                     source: ImageSource.gallery,
                     imageQuality: 85,
@@ -242,21 +263,18 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
                   }
                 },
               ),
-
-              // Take a Photo
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8F8EE),
-                    borderRadius: BorderRadius.circular(10),
+                    color: c.accentSoft,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                   ),
-                    child: const Icon(Icons.camera_alt_rounded,
-                        color: Color(0xFF2A9134)),
+                  child: Icon(LucideIcons.camera, color: c.accent, size: 18),
                 ),
-                title: const Text('Take a Photo'),
+                title: const Text('Take a photo'),
                 onTap: () async {
-                  Navigator.pop(context);
+                  Navigator.pop(sheetCtx);
                   final picked = await picker.pickImage(
                     source: ImageSource.camera,
                     imageQuality: 85,
@@ -266,23 +284,24 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
                   }
                 },
               ),
-
-              // Remove — only when a photo is set
               if (_profileImage != null)
                 ListTile(
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(10),
+                      color: c.dangerBg,
+                      borderRadius:
+                          BorderRadius.circular(AppTheme.radiusControl),
                     ),
-                    child: const Icon(Icons.delete_outline_rounded,
-                        color: Color(0xFFEF4444)),
+                    child: Icon(LucideIcons.trash2, color: c.danger, size: 18),
                   ),
-                  title: const Text('Remove Photo',
-                      style: TextStyle(color: Color(0xFFEF4444))),
+                  title: Text(
+                    'Remove photo',
+                    style: TextStyle(color: c.danger),
+                  ),
                   onTap: () {
-                    Navigator.pop(context);
+                    Navigator.pop(sheetCtx);
+                    if (!mounted) return;
                     setState(() => _profileImage = null);
                     ref.read(authProvider.notifier).updateProfileImage(null);
                   },
@@ -301,7 +320,8 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
       PageRouteBuilder(
         opaque: false,
         barrierColor: Colors.black,
-        pageBuilder: (ctx, anim, anim2) => _FullScreenImageViewer(image: _profileImage!),
+        pageBuilder: (ctx, anim, anim2) =>
+            _FullScreenImageViewer(image: _profileImage!),
         transitionsBuilder: (ctx, animation, secAnim, child) =>
             FadeTransition(opacity: animation, child: child),
       ),
@@ -312,73 +332,69 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSaving = true);
     try {
-      // Sync changes to the backend database
       await ref.read(workerFeedProvider.notifier).updateWorkerProfile(
-        fullName: _nameController.text.trim(),
-        phoneNumber: _phoneController.text.trim(),
-        location: _locationController.text.trim(),
-        bio: _bioController.text.trim(),
-        skills: _skillTags,
-        hourlyRate: _rateController.text.trim(),
-        categoryId: _selectedCategoryId,
-        latitude: _selectedLatitude,
-        longitude: _selectedLongitude,
-        experienceYears: int.tryParse(_experienceController.text.trim()) ?? 0,
-      );
+            fullName: _nameController.text.trim(),
+            phoneNumber: _phoneController.text.trim(),
+            location: _locationController.text.trim(),
+            bio: _bioController.text.trim(),
+            skills: _skillTags,
+            hourlyRate: _rateController.text.trim(),
+            categoryId: _selectedCategoryId,
+            latitude: _selectedLatitude,
+            longitude: _selectedLongitude,
+            experienceYears: int.tryParse(_experienceController.text.trim()) ?? 0,
+          );
 
-      // Keep Auth provider state updated for name/phone changes
+      if (!mounted) return;
+
       ref.read(authProvider.notifier).updateProfile(
-        fullName: _nameController.text.trim(),
-        phoneNumber: _phoneController.text.trim(),
-        location: _locationController.text.trim(),
-        bio: _bioController.text.trim(),
-        hourlyRate: _rateController.text.trim(),
-      );
+            fullName: _nameController.text.trim(),
+            phoneNumber: _phoneController.text.trim(),
+            location: _locationController.text.trim(),
+            bio: _bioController.text.trim(),
+            hourlyRate: _rateController.text.trim(),
+          );
 
-      setState(() {
-        _isEditing = false;
-      });
+      setState(() => _isEditing = false);
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Row(
-              children: [
-                Icon(Icons.check_circle_rounded, color: Colors.white, size: 18),
-                SizedBox(width: 8),
-                Text('Profile updated successfully'),
-              ],
-            ),
-            backgroundColor: const Color(0xFF054A29),
-            behavior: SnackBarBehavior.floating,
-            shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            margin: const EdgeInsets.all(16),
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Row(
+            children: [
+              Icon(LucideIcons.checkCircle2, color: Colors.white, size: 18),
+              SizedBox(width: 8),
+              Text('Profile updated successfully'),
+            ],
           ),
-        );
-      }
+          backgroundColor: context.sevaColors.positive,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          ),
+          margin: const EdgeInsets.all(16),
+        ),
+      );
     } catch (e) {
       debugPrint('Error updating profile: $e');
       if (e is DioException) {
         debugPrint('Response data: ${e.response?.data}');
       }
-      if (mounted) {
-        String errorMessage = 'Failed to update profile: $e';
-        if (e is DioException && e.response?.data != null) {
-          final data = e.response?.data;
-          if (data is Map && data.containsKey('message')) {
-            errorMessage = data['message'];
-          } else {
-            errorMessage = 'Server Error: $data';
-          }
+      if (!mounted) return;
+      String errorMessage = 'Failed to update profile: $e';
+      if (e is DioException && e.response?.data != null) {
+        final data = e.response?.data;
+        if (data is Map && data.containsKey('message')) {
+          errorMessage = data['message'].toString();
+        } else {
+          errorMessage = 'Server error: $data';
         }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(errorMessage),
-            backgroundColor: Colors.red.shade600,
-          ),
-        );
       }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorMessage),
+          backgroundColor: context.sevaColors.danger,
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -396,15 +412,20 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     ref.listen<WorkerFeedState>(workerFeedProvider, (previous, next) {
       if (!_isEditing) {
         final stats = next.stats;
         if (stats.fullName.isNotEmpty) _nameController.text = stats.fullName;
-        if (stats.phoneNumber.isNotEmpty) _phoneController.text = stats.phoneNumber;
+        if (stats.phoneNumber.isNotEmpty) {
+          _phoneController.text = stats.phoneNumber;
+        }
         if (stats.location.isNotEmpty) _locationController.text = stats.location;
         if (stats.bio.isNotEmpty) _bioController.text = stats.bio;
         if (stats.hourlyRate.isNotEmpty) _rateController.text = stats.hourlyRate;
-        _experienceController.text = stats.experienceYears > 0 ? stats.experienceYears.toString() : '';
+        _experienceController.text =
+            stats.experienceYears > 0 ? stats.experienceYears.toString() : '';
+        _categoryDisplayController.text = stats.categoryName ?? 'Not set';
         setState(() {
           _selectedCategoryId = stats.categoryId;
           _selectedLatitude = stats.latitude;
@@ -418,191 +439,164 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
 
     final stats = ref.watch(workerFeedProvider).stats;
     final jobsState = ref.watch(workerJobsListProvider);
+    final isDarkMode = ref.watch(themeProvider) == ThemeMode.dark;
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                _buildHeaderWidget(),
-                Transform.translate(
-                  offset: const Offset(0, -50),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildAvatarCard(stats),
-                      const SizedBox(height: 20),
-                      _buildSection('Personal Information', [
-                        _buildField(
-                          label: 'Full Name',
-                          controller: _nameController,
-                          icon: Icons.person_outline_rounded,
-                          enabled: _isEditing,
-                          validator: (v) =>
-                          v == null || v.isEmpty ? 'Required' : null,
-                        ),
-                        const SizedBox(height: 14),
-                        _buildField(
-                          label: 'Email Address',
-                          controller: _emailController,
-                          icon: Icons.email_outlined,
-                          enabled: false, // email not editable
-                          keyboardType: TextInputType.emailAddress,
-                        ),
-                        const SizedBox(height: 14),
-                        _buildField(
-                          label: 'Phone Number',
-                          controller: _phoneController,
-                          icon: Icons.phone_outlined,
-                          enabled: _isEditing,
-                          keyboardType: TextInputType.phone,
-                          validator: (v) =>
-                          v == null || v.isEmpty ? 'Required' : null,
-                        ),
-                        const SizedBox(height: 14),
-                        _buildField(
-                          label: 'Location',
-                          controller: _locationController,
-                          icon: Icons.location_on_outlined,
-                          enabled: false, // Tap-to-select only
-                          onTap: _isEditing ? _selectLocation : null,
-                        ),
-                      ]),
-                      const SizedBox(height: 20),
-                      _buildSection('Professional Details', [
-                        if (_isEditing) ...[
-                          _buildCategoryDropdownField(),
-                          const SizedBox(height: 14),
-                        ] else ...[
-                          _buildField(
-                            label: 'Service Category',
-                            controller: TextEditingController(text: stats.categoryName ?? 'Not Set'),
-                            icon: Icons.category_rounded,
-                            enabled: false,
-                          ),
-                          const SizedBox(height: 14),
-                        ],
-                        _buildField(
-                          label: 'Bio / About Me',
-                          controller: _bioController,
-                          icon: Icons.notes_rounded,
-                          enabled: _isEditing,
-                          maxLines: 3,
-                        ),
-                        const SizedBox(height: 14),
-                         _buildField(
-                          label: 'Experience (Years)',
-                          controller: _experienceController,
-                          icon: Icons.work_outline_rounded,
-                          enabled: _isEditing,
-                          keyboardType: TextInputType.number,
-                          validator: (v) {
-                            if (v == null || v.isEmpty) return 'Required';
-                            if (int.tryParse(v) == null || int.parse(v) < 0) {
-                              return 'Enter valid years of experience';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
-                        _buildRateField(),
-                        const SizedBox(height: 14),
-                        _buildSkillsSection(),
-                      ]),
-                      const SizedBox(height: 20),
-                      _buildSection('Stats', [_buildStatsRow(stats, jobsState)]),
-                      const SizedBox(height: 20),
-                      // My Reviews section
-                      if (!_isEditing) ...[
-                        _buildMyReviewsSection(),
-                        const SizedBox(height: 20),
-                      ],
-                      if (_isEditing) ...[
-                        _buildSaveButton(),
-                        const SizedBox(height: 12),
-                        _buildCancelButton(),
-                      ] else ...[
-                        _buildLogoutButton(),
-                      ],
-                      const SizedBox(height: 50),
-                    ],
-                  ),
-                ),
-              ),
+      backgroundColor: c.bodyBg,
+      appBar: SevaAppBar(
+        title: 'My profile',
+        showBack: widget.showBackButton,
+        actions: [
+          IconButton(
+            onPressed: () => setState(() => _isEditing = !_isEditing),
+            icon: Icon(
+              _isEditing ? LucideIcons.x : LucideIcons.pencil,
+              color: c.textPrimary,
+              size: 19,
             ),
-              ],
-            ),
+            tooltip: _isEditing ? 'Cancel edit' : 'Edit profile',
           ),
+          const SizedBox(width: 4),
         ],
       ),
-    );
-  }
-
-  //  HEADER
-  Widget _buildHeaderWidget() {
-    return Container(
-      height: 190,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF2A9134), Color(0xFF3FA34D)],
-        ),
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(36),
-          bottomRight: Radius.circular(36),
-        ),
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Row(
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (widget.showBackButton)
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
+              _buildAvatarCard(c, stats),
+              const SizedBox(height: 16),
+              _buildSection(c, 'Personal information', [
+                _buildField(
+                  c: c,
+                  label: 'Full name',
+                  controller: _nameController,
+                  icon: LucideIcons.user,
+                  enabled: _isEditing,
+                  validator: (v) =>
+                      v == null || v.isEmpty ? 'Required' : null,
+                ),
+                const SizedBox(height: 14),
+                _buildField(
+                  c: c,
+                  label: 'Email address',
+                  controller: _emailController,
+                  icon: LucideIcons.mail,
+                  enabled: false,
+                  keyboardType: TextInputType.emailAddress,
+                ),
+                const SizedBox(height: 14),
+                _buildField(
+                  c: c,
+                  label: 'Phone number',
+                  controller: _phoneController,
+                  icon: LucideIcons.phone,
+                  enabled: _isEditing,
+                  keyboardType: TextInputType.phone,
+                  validator: (v) =>
+                      v == null || v.isEmpty ? 'Required' : null,
+                ),
+                const SizedBox(height: 14),
+                _buildField(
+                  c: c,
+                  label: 'Location',
+                  controller: _locationController,
+                  icon: LucideIcons.mapPin,
+                  enabled: false,
+                  onTap: _isEditing ? _selectLocation : null,
+                ),
+              ]),
+              const SizedBox(height: 16),
+              _buildSection(c, 'Professional details', [
+                if (_isEditing) ...[
+                  _buildCategoryDropdownField(c),
+                  const SizedBox(height: 14),
+                ] else ...[
+                  _buildField(
+                    c: c,
+                    label: 'Service category',
+                    controller: _categoryDisplayController,
+                    icon: LucideIcons.tag,
+                    enabled: false,
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                _buildField(
+                  c: c,
+                  label: 'Bio / about me',
+                  controller: _bioController,
+                  icon: LucideIcons.fileText,
+                  enabled: _isEditing,
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 14),
+                _buildField(
+                  c: c,
+                  label: 'Experience (years)',
+                  controller: _experienceController,
+                  icon: LucideIcons.briefcase,
+                  enabled: _isEditing,
+                  keyboardType: TextInputType.number,
+                  validator: (v) {
+                    if (v == null || v.isEmpty) return 'Required';
+                    if (int.tryParse(v) == null || int.parse(v) < 0) {
+                      return 'Enter valid years of experience';
+                    }
+                    return null;
+                  },
+                ),
+                const SizedBox(height: 14),
+                _buildRateField(c),
+                const SizedBox(height: 14),
+                _buildSkillsSection(c),
+              ]),
+              const SizedBox(height: 16),
+              _buildSection(c, 'Stats', [_buildStatsRow(c, stats, jobsState)]),
+              const SizedBox(height: 16),
+              SevaCard(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: SwitchListTile(
+                  value: isDarkMode,
+                  onChanged: (_) =>
+                      ref.read(themeProvider.notifier).toggleTheme(),
+                  title: Text(
+                    'Dark mode',
+                    style: TextStyle(
+                      color: c.textPrimary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
                     ),
-                    child: const Icon(Icons.arrow_back_rounded,
-                        color: Colors.white, size: 22),
                   ),
-                ),
-              if (widget.showBackButton) const SizedBox(width: 16),
-              const Expanded(
-                child: Text(
-                  'My Profile',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
+                  subtitle: Text(
+                    'Use dark warm-graphite surfaces',
+                    style: TextStyle(color: c.textSecondary, fontSize: 12),
                   ),
+                  secondary: Icon(LucideIcons.moon, color: c.accent, size: 20),
+                  activeThumbColor: c.accent,
                 ),
               ),
-              GestureDetector(
-                onTap: () => setState(() => _isEditing = !_isEditing),
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    _isEditing ? Icons.close_rounded : Icons.edit_rounded,
-                    color: Colors.white,
-                    size: 20,
-                  ),
+              const SizedBox(height: 16),
+              if (!_isEditing) ...[
+                _buildMyReviewsSection(c),
+                const SizedBox(height: 20),
+              ],
+              if (_isEditing) ...[
+                SevaButton(
+                  label: 'Save changes',
+                  loading: _isSaving,
+                  onPressed: _isSaving ? null : _saveProfile,
                 ),
-              ),
+                const SizedBox(height: 10),
+                SevaButton(
+                  label: 'Cancel',
+                  variant: SevaButtonVariant.secondary,
+                  onPressed: () => setState(() => _isEditing = false),
+                ),
+              ] else ...[
+                _buildLogoutButton(c),
+              ],
             ],
           ),
         ),
@@ -610,25 +604,9 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     );
   }
 
-  //  AVATAR CARD
-
-  Widget _buildAvatarCard(WorkerStats stats) {
-    final colors = context.sevaColors;
-    final isDark  = context.isDark;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(24),
-        border: isDark ? Border.all(color: colors.border, width: 1) : null,
-        boxShadow: isDark ? null : [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.07),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+  Widget _buildAvatarCard(SevaLinkColors c, WorkerStats stats) {
+    return SevaCard(
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: [
           GestureDetector(
@@ -636,62 +614,46 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
             child: Stack(
               children: [
                 Container(
-                  width: 76,
-                  height: 76,
+                  width: 72,
+                  height: 72,
                   decoration: BoxDecoration(
-                    gradient: (_profileImage == null && (stats.profileImageUrl == null || stats.profileImageUrl!.isEmpty))
-                        ? const LinearGradient(
-                            colors: [Color(0xFF2A9134), Color(0xFF054A29)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          )
-                        : null,
+                    color: c.accentSoft,
                     shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF2A9134).withValues(alpha: 0.3),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    border: Border.all(color: c.border, width: 1),
                   ),
+                  clipBehavior: Clip.antiAlias,
                   child: _profileImage != null
-                      ? ClipOval(
-                          child: Image.file(
-                            _profileImage!,
-                            width: 76,
-                            height: 76,
-                            fit: BoxFit.cover,
-                          ),
+                      ? Image.file(
+                          _profileImage!,
+                          width: 72,
+                          height: 72,
+                          fit: BoxFit.cover,
                         )
-                      : (stats.profileImageUrl != null && stats.profileImageUrl!.isNotEmpty)
-                          ? ClipOval(
-                              child: Image.network(
-                                stats.profileImageUrl!,
-                                width: 76,
-                                height: 76,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Center(
-                                    child: Text(
-                                      _getInitials(_nameController.text),
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 26,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  );
-                                },
+                      : (stats.profileImageUrl != null &&
+                              stats.profileImageUrl!.isNotEmpty)
+                          ? Image.network(
+                              stats.profileImageUrl!,
+                              width: 72,
+                              height: 72,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Center(
+                                child: Text(
+                                  _getInitials(_nameController.text),
+                                  style: TextStyle(
+                                    color: c.accent,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             )
                           : Center(
                               child: Text(
                                 _getInitials(_nameController.text),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.bold,
+                                style: TextStyle(
+                                  color: c.accent,
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
@@ -702,14 +664,15 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
-                      color: _isEditing
-                          ? const Color(0xFF054A29)
-                          : const Color(0xFF2A9134),
+                      color: c.accent,
                       shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.5),
+                      border: Border.all(color: c.cardBg, width: 1.5),
                     ),
-                    child: const Icon(Icons.camera_alt_rounded,
-                        color: Colors.white, size: 14),
+                    child: const Icon(
+                      LucideIcons.camera,
+                      color: Colors.white,
+                      size: 13,
+                    ),
                   ),
                 ),
               ],
@@ -724,38 +687,28 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
                   _nameController.text,
                   style: TextStyle(
                     fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: colors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8F5E9),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'Worker',
-                        style: TextStyle(
-                          color: Color(0xFF2E7D32),
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                    const SevaStatusBadge(
+                      label: 'Worker',
+                      tone: SevaStatusTone.accent,
                     ),
                     const SizedBox(width: 8),
-                    const Icon(Icons.star_rounded,
-                        color: Color(0xFF5BBA6F), size: 15),
+                    Icon(Icons.star_rounded, color: c.warning, size: 16),
                     Text(
-                      stats.rating > 0 ? ' ${stats.rating.toStringAsFixed(1)}' : ' —',
+                      stats.rating > 0
+                          ? ' ${stats.rating.toStringAsFixed(1)}'
+                          : ' —',
                       style: TextStyle(
-                        color: colors.textPrimary,
+                        color: c.textPrimary,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
+                        fontFeatures: AppTheme.tabularFigures,
                       ),
                     ),
                   ],
@@ -763,16 +716,14 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Icon(Icons.location_on_outlined,
-                        size: 13, color: colors.textSecondary),
-                    const SizedBox(width: 3),
+                    Icon(LucideIcons.mapPin, size: 13, color: c.textMuted),
+                    const SizedBox(width: 4),
                     Expanded(
                       child: Text(
                         _locationController.text.isNotEmpty
                             ? _locationController.text
                             : 'Colombo, Sri Lanka',
-                        style: TextStyle(
-                            fontSize: 12, color: colors.textSecondary),
+                        style: TextStyle(fontSize: 12, color: c.textSecondary),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
@@ -786,25 +737,13 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     );
   }
 
-  //  SECTION WRAPPER
-
-  Widget _buildSection(String title, List<Widget> children) {
-    final colors = context.sevaColors;
-    final isDark  = context.isDark;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: isDark ? Border.all(color: colors.border, width: 1) : null,
-        boxShadow: isDark ? null : [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+  Widget _buildSection(
+    SevaLinkColors c,
+    String title,
+    List<Widget> children,
+  ) {
+    return SevaCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -812,20 +751,19 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
             title,
             style: TextStyle(
               fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: colors.textPrimary,
+              fontWeight: FontWeight.w600,
+              color: c.textPrimary,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           ...children,
         ],
       ),
     );
   }
 
-  //  FIELD
-
   Widget _buildField({
+    required SevaLinkColors c,
     required String label,
     required TextEditingController controller,
     required IconData icon,
@@ -836,14 +774,8 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     String? prefix,
     VoidCallback? onTap,
   }) {
-    final colors = context.sevaColors;
-    final isDark  = context.isDark;
     final isFieldEnabled = enabled || onTap != null;
-    final fillColor = isDark
-        ? (isFieldEnabled ? colors.inputFill : colors.cardBg2)
-        : (isFieldEnabled ? const Color(0xFFF9FAFB) : const Color(0xFFF3F4F6));
-    final borderColor = isDark ? colors.border : const Color(0xFFE5E7EB);
-    final disabledBorderColor = isDark ? colors.border : Colors.grey.shade200;
+    final fillColor = isFieldEnabled ? c.inputFill : c.cardBg2;
     return TextFormField(
       controller: controller,
       enabled: isFieldEnabled,
@@ -853,69 +785,73 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
       maxLines: maxLines,
       validator: validator,
       style: TextStyle(
-          fontSize: 14,
-          color: colors.textPrimary,
-          fontWeight: FontWeight.w500),
+        fontSize: 14,
+        color: c.textPrimary,
+        fontWeight: FontWeight.w500,
+      ),
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon,
-            size: 18,
-            color: isFieldEnabled ? const Color(0xFF054A29) : colors.textSecondary),
+        prefixIcon: Icon(
+          icon,
+          size: 18,
+          color: isFieldEnabled ? c.accent : c.textMuted,
+        ),
         prefixText: prefix,
         labelStyle: TextStyle(
           fontSize: 13,
-          color: isFieldEnabled ? colors.textSecondary : colors.textSecondary.withValues(alpha: 0.6),
+          color: isFieldEnabled ? c.textSecondary : c.textMuted,
         ),
         filled: true,
         fillColor: fillColor,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: disabledBorderColor),
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          borderSide: BorderSide(color: c.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: borderColor),
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          borderSide: BorderSide(color: c.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide:
-          const BorderSide(color: Color(0xFF054A29), width: 1.5),
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          borderSide: BorderSide(color: c.accent, width: 1.5),
         ),
         disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: disabledBorderColor),
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          borderSide: BorderSide(color: c.border),
         ),
         contentPadding:
-        const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       ),
     );
   }
 
-  Widget _buildCategoryDropdownField() {
+  Widget _buildCategoryDropdownField(SevaLinkColors c) {
     return DropdownButtonFormField<int>(
       initialValue: _selectedCategoryId,
-      dropdownColor: Colors.white,
+      dropdownColor: c.cardBg,
       style: TextStyle(
-          color: context.sevaColors.textPrimary,
-          fontSize: 14,
-          fontWeight: FontWeight.w500),
-      hint: const Text(
+        color: c.textPrimary,
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+      ),
+      hint: Text(
         'Select a category',
-        style: TextStyle(color: Color(0xFF6B7280), fontSize: 13),
+        style: TextStyle(color: c.textMuted, fontSize: 13),
       ),
       decoration: InputDecoration(
-        labelText: 'Service Category',
-        prefixIcon: const Icon(Icons.category_rounded, size: 18, color: Color(0xFF054A29)),
+        labelText: 'Service category',
+        prefixIcon: Icon(LucideIcons.tag, size: 18, color: c.accent),
         filled: true,
-        fillColor: const Color(0xFFF9FAFB),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        fillColor: c.inputFill,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF2A9134), width: 1.0),
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          borderSide: BorderSide(color: c.border, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF2A9134), width: 2.0),
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          borderSide: BorderSide(color: c.accent, width: 1.5),
         ),
       ),
       items: const [
@@ -926,39 +862,29 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
         DropdownMenuItem(value: 5, child: Text('Painting')),
         DropdownMenuItem(value: 6, child: Text('General')),
       ],
-      onChanged: (val) {
-        setState(() {
-          _selectedCategoryId = val;
-        });
-      },
+      onChanged: (val) => setState(() => _selectedCategoryId = val),
       validator: (val) => val == null ? 'Required' : null,
     );
   }
 
-  //  HOURLY RATE (custom — pure text prefix, no icon fallback issues)
-
-  Widget _buildRateField() {
-    final colors = context.sevaColors;
-    final isDark  = context.isDark;
-    final color = _isEditing ? const Color(0xFF054A29) : colors.textSecondary;
-    final fillColor = isDark
-        ? (_isEditing ? colors.inputFill : colors.cardBg2)
-        : (_isEditing ? const Color(0xFFF9FAFB) : const Color(0xFFF3F4F6));
-    final borderColor = isDark ? colors.border : const Color(0xFFE5E7EB);
-    final disabledBorderColor = isDark ? colors.border : Colors.grey.shade200;
+  Widget _buildRateField(SevaLinkColors c) {
+    final color = _isEditing ? c.accent : c.textMuted;
+    final fillColor = _isEditing ? c.inputFill : c.cardBg2;
     return TextFormField(
       controller: _rateController,
       enabled: _isEditing,
       keyboardType: TextInputType.number,
       style: TextStyle(
-          fontSize: 14,
-          color: colors.textPrimary,
-          fontWeight: FontWeight.w500),
+        fontSize: 14,
+        color: c.textPrimary,
+        fontWeight: FontWeight.w500,
+        fontFeatures: AppTheme.tabularFigures,
+      ),
       decoration: InputDecoration(
-        labelText: 'Hourly Rate',
+        labelText: 'Hourly rate',
         labelStyle: TextStyle(
           fontSize: 13,
-          color: _isEditing ? colors.textSecondary : colors.textSecondary.withValues(alpha: 0.6),
+          color: _isEditing ? c.textSecondary : c.textMuted,
         ),
         prefixIcon: Center(
           widthFactor: 1.0,
@@ -968,7 +894,7 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
               'LKR',
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: color,
               ),
             ),
@@ -977,66 +903,64 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
         filled: true,
         fillColor: fillColor,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: disabledBorderColor),
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          borderSide: BorderSide(color: c.border),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: borderColor),
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          borderSide: BorderSide(color: c.border),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFF054A29), width: 1.5),
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          borderSide: BorderSide(color: c.accent, width: 1.5),
         ),
         disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: disabledBorderColor),
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          borderSide: BorderSide(color: c.border),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       ),
     );
   }
 
-  //  SKILLS
-
-  Widget _buildSkillsSection() {
-    final colors = context.sevaColors;
+  Widget _buildSkillsSection(SevaLinkColors c) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Skills / Specializations',
-          style: TextStyle(fontSize: 13, color: colors.textSecondary),
+          'Skills / specializations',
+          style: TextStyle(fontSize: 13, color: c.textSecondary),
         ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            ..._skillTags.map((s) => _buildSkillChip(s)),
+            ..._skillTags.map((s) => _buildSkillChip(c, s)),
             if (_isEditing)
-              GestureDetector(
-                onTap: () => _showAddSkillDialog(),
+              SevaTapScale(
+                onTap: _showAddSkillDialog,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    border: Border.all(
-                        color: const Color(0xFF054A29),
-                        style: BorderStyle.solid),
-                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: c.accent),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusTag),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.add_rounded,
-                          size: 14, color: Color(0xFF054A29)),
-                      SizedBox(width: 4),
-                      Text('Add',
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF054A29),
-                              fontWeight: FontWeight.w600)),
+                      Icon(LucideIcons.plus, size: 14, color: c.accent),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Add',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: c.accent,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -1047,21 +971,21 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     );
   }
 
-  Widget _buildSkillChip(String skill) {
+  Widget _buildSkillChip(SevaLinkColors c, String skill) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFE8F5F2),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF054A29).withValues(alpha: 0.3)),
+        color: c.accentSoft,
+        borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+        border: Border.all(color: c.accent.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             skill,
-            style: const TextStyle(
-              color: Color(0xFF054A29),
+            style: TextStyle(
+              color: c.accent,
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -1070,8 +994,7 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
             const SizedBox(width: 6),
             GestureDetector(
               onTap: () => setState(() => _skillTags.remove(skill)),
-              child: const Icon(Icons.close_rounded,
-                  size: 13, color: Color(0xFF054A29)),
+              child: Icon(LucideIcons.x, size: 13, color: c.accent),
             ),
           ],
         ],
@@ -1080,11 +1003,14 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
   }
 
   void _showAddSkillDialog() {
+    final c = context.sevaColors;
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Add Skill'),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        ),
+        title: const Text('Add skill'),
         content: TextField(
           controller: _skillsController,
           autofocus: true,
@@ -1098,17 +1024,20 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () {
               _addSkill(_skillsController.text);
               Navigator.pop(context);
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF054A29),
+              backgroundColor: c.accent,
+              minimumSize: const Size(80, 40),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              ),
             ),
             child: const Text('Add', style: TextStyle(color: Colors.white)),
           ),
@@ -1117,9 +1046,14 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     );
   }
 
-  Widget _buildStatsRow(WorkerStats stats, WorkerJobsListState jobsState) {
+  Widget _buildStatsRow(
+    SevaLinkColors c,
+    WorkerStats stats,
+    WorkerJobsListState jobsState,
+  ) {
     final jobs = jobsState.jobs;
-    final completedCount = jobs.where((j) => j.status == JobStatus.completed).length;
+    final completedCount =
+        jobs.where((j) => j.status == JobStatus.completed).length;
     final totalJobsCount = jobs.length;
     final completionRate = totalJobsCount > 0
         ? '${((completedCount / totalJobsCount) * 100).toInt()}%'
@@ -1130,123 +1064,92 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
 
     return Row(
       children: [
-        Expanded(child: _buildStatItem(totalJobsStr, 'Total Jobs', Icons.work_rounded)),
-        _buildStatDivider(),
         Expanded(
-            child: _buildStatItem(
-                ratingStr, 'Avg Rating', Icons.star_rounded)),
-        _buildStatDivider(),
+          child: _buildStatItem(
+            c,
+            totalJobsStr,
+            'Total jobs',
+            LucideIcons.briefcase,
+          ),
+        ),
+        _buildStatDivider(c),
         Expanded(
-            child: _buildStatItem(
-                completionRate, 'Completion', Icons.check_circle_rounded)),
+          child: _buildStatItem(
+            c,
+            ratingStr,
+            'Avg rating',
+            LucideIcons.star,
+          ),
+        ),
+        _buildStatDivider(c),
+        Expanded(
+          child: _buildStatItem(
+            c,
+            completionRate,
+            'Completion',
+            LucideIcons.checkCircle2,
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildStatItem(String value, String label, IconData icon) {
-    final colors = context.sevaColors;
+  Widget _buildStatItem(
+    SevaLinkColors c,
+    String value,
+    String label,
+    IconData icon,
+  ) {
     return Column(
       children: [
-        Icon(icon, color: const Color(0xFF054A29), size: 22),
+        Icon(icon, color: c.accent, size: 20),
         const SizedBox(height: 6),
         Text(
           value,
           style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: colors.textPrimary,
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            color: c.textPrimary,
+            fontFeatures: AppTheme.tabularFigures,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           label,
-          style: TextStyle(fontSize: 11, color: colors.textSecondary),
+          style: TextStyle(fontSize: 11, color: c.textSecondary),
           textAlign: TextAlign.center,
         ),
       ],
     );
   }
 
-  Widget _buildStatDivider() {
-    return Container(height: 50, width: 1, color: context.sevaColors.divider);
+  Widget _buildStatDivider(SevaLinkColors c) {
+    return Container(height: 46, width: 1, color: c.divider);
   }
 
-  // BUTTONS
-
-  Widget _buildSaveButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
-      child: ElevatedButton(
-        onPressed: _isSaving ? null : _saveProfile,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF054A29),
-          shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          elevation: 0,
-        ),
-        child: _isSaving
-            ? const SizedBox(
-            height: 22,
-            width: 22,
-            child: CircularProgressIndicator(
-                color: Colors.white, strokeWidth: 2.5))
-            : const Text(
-          'Save Changes',
-          style: TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.bold),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCancelButton() {
-    final colors = context.sevaColors;
+  Widget _buildLogoutButton(SevaLinkColors c) {
     return SizedBox(
       width: double.infinity,
       height: 48,
-      child: OutlinedButton(
-        onPressed: () => setState(() => _isEditing = false),
-        style: OutlinedButton.styleFrom(
-          side: BorderSide(color: colors.border),
-          shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        ),
-        child: Text(
-          'Cancel',
-          style:
-          TextStyle(color: colors.textPrimary, fontWeight: FontWeight.w600),
-        ),
-      ),
-    );
-  }
-
-
-
-  Widget _buildLogoutButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 52,
       child: OutlinedButton.icon(
         onPressed: () async {
           final confirm = await showDialog<bool>(
             context: context,
-            builder: (_) => AlertDialog(
+            builder: (dialogCtx) => AlertDialog(
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20)),
-              title: const Text('Log Out'),
+                borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+              ),
+              title: const Text('Log out'),
               content:
-              const Text('Are you sure you want to log out of SevaLink?'),
+                  const Text('Are you sure you want to log out of SevaLink?'),
               actions: [
                 TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Cancel')),
+                  onPressed: () => Navigator.pop(dialogCtx, false),
+                  child: const Text('Cancel'),
+                ),
                 TextButton(
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Log Out',
-                      style: TextStyle(color: Colors.red)),
+                  onPressed: () => Navigator.pop(dialogCtx, true),
+                  child: Text('Log out', style: TextStyle(color: c.danger)),
                 ),
               ],
             ),
@@ -1256,45 +1159,31 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
           }
         },
         style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: Color(0xFFEF4444)),
-          shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          side: BorderSide(color: c.danger),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          ),
         ),
-        icon:
-        const Icon(Icons.logout_rounded, color: Color(0xFFEF4444), size: 20),
-        label: const Text(
-          'Log Out',
-          style: TextStyle(
-              color: Color(0xFFEF4444), fontWeight: FontWeight.w600),
+        icon: Icon(LucideIcons.logOut, color: c.danger, size: 18),
+        label: Text(
+          'Log out',
+          style: TextStyle(color: c.danger, fontWeight: FontWeight.w600),
         ),
       ),
     );
   }
 
-  // flu HELPERS
-
   String _getInitials(String name) {
-    final parts = name.trim().split(' ');
-    if (parts.length >= 2) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
       return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
     }
     return name.isNotEmpty ? name[0].toUpperCase() : 'W';
   }
 
-  // ─── My Reviews ──────────────────────────────────────────────────────────
-  Widget _buildMyReviewsSection() {
-    final colors = context.sevaColors;
-    final isDark = context.isDark;
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(20),
-        border: isDark ? Border.all(color: colors.border, width: 1) : null,
-        boxShadow: isDark ? null : [
-          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 16, offset: const Offset(0, 4)),
-        ],
-      ),
+  Widget _buildMyReviewsSection(SevaLinkColors c) {
+    return SevaCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1302,99 +1191,100 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'My Reviews',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: colors.textPrimary),
+                'My reviews',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: c.textPrimary,
+                ),
               ),
               if (_myReviews.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF2A9134).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '${_myReviews.length}',
-                    style: const TextStyle(
-                      color: Color(0xFF2A9134),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                    ),
-                  ),
+                SevaStatusBadge(
+                  label: '${_myReviews.length}',
+                  tone: SevaStatusTone.accent,
                 ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           if (_isLoadingReviews)
-            const Center(
+            Center(
               child: Padding(
-                padding: EdgeInsets.all(16),
-                child: CircularProgressIndicator(color: Color(0xFF2A9134), strokeWidth: 2),
+                padding: const EdgeInsets.all(16),
+                child: CircularProgressIndicator(
+                  color: c.accent,
+                  strokeWidth: 2,
+                ),
               ),
             )
           else if (_myReviews.isEmpty)
-            Center(
-              child: Column(
-                children: [
-                  Icon(Icons.rate_review_outlined, size: 36, color: colors.textSecondary.withValues(alpha: 0.3)),
-                  const SizedBox(height: 8),
-                  Text('No reviews yet', style: TextStyle(color: colors.textSecondary, fontSize: 13)),
-                  const SizedBox(height: 4),
-                  Text('Complete jobs to receive reviews!', style: TextStyle(color: colors.textSecondary.withValues(alpha: 0.6), fontSize: 11)),
-                ],
-              ),
+            const SevaEmptyState(
+              icon: LucideIcons.messageSquare,
+              title: 'No reviews yet',
+              message: 'Complete jobs to receive reviews',
             )
           else
             Column(
-              children: _myReviews.map(_buildMyReviewCard).toList(),
+              children:
+                  _myReviews.map((r) => _buildMyReviewCard(c, r)).toList(),
             ),
         ],
       ),
     );
   }
 
-  Widget _buildMyReviewCard(dynamic review) {
-    final colors = context.sevaColors;
+  Widget _buildMyReviewCard(SevaLinkColors c, dynamic review) {
     final client = review['client'] as Map? ?? {};
     final clientName = client['fullName'] as String? ?? 'Client';
     final rating = (review['rating'] as num?)?.toInt() ?? 0;
     final comment = review['comment'] as String? ?? '';
     final createdAt = review['createdAt'] as String?;
     final dateLabel = _formatReviewDate(createdAt);
-    final initials = clientName.isNotEmpty ? clientName[0].toUpperCase() : 'C';
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: colors.inputFill,
-        borderRadius: BorderRadius.circular(14),
+        color: c.cardBg2,
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        border: Border.all(color: c.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: const Color(0xFFE8F8EE),
-                child: Text(initials, style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2A9134), fontSize: 14)),
-              ),
+              SevaAvatar(name: clientName, radius: 17),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(clientName, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: colors.textPrimary)),
+                    Text(
+                      clientName,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: c.textPrimary,
+                      ),
+                    ),
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        ...List.generate(5, (i) => Icon(
-                          i < rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                          color: const Color(0xFFF59E0B),
-                          size: 13,
-                        )),
+                        ...List.generate(
+                          5,
+                          (i) => Icon(
+                            i < rating
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            color: c.warning,
+                            size: 13,
+                          ),
+                        ),
                         const SizedBox(width: 6),
-                        Text(dateLabel, style: TextStyle(fontSize: 11, color: colors.textSecondary)),
+                        Text(
+                          dateLabel,
+                          style: TextStyle(fontSize: 11, color: c.textMuted),
+                        ),
                       ],
                     ),
                   ],
@@ -1404,7 +1294,14 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
           ),
           if (comment.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(comment, style: TextStyle(fontSize: 13, color: colors.textSecondary, height: 1.5)),
+            Text(
+              comment,
+              style: TextStyle(
+                fontSize: 13,
+                color: c.textSecondary,
+                height: 1.45,
+              ),
+            ),
           ],
         ],
       ),
@@ -1418,7 +1315,9 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
       final diff = DateTime.now().difference(dt);
       if (diff.inDays >= 365) return '${(diff.inDays / 365).floor()} yr ago';
       if (diff.inDays >= 30) return '${(diff.inDays / 30).floor()} mo ago';
-      if (diff.inDays >= 1) return '${diff.inDays} day${diff.inDays > 1 ? 's' : ''} ago';
+      if (diff.inDays >= 1) {
+        return '${diff.inDays} day${diff.inDays > 1 ? 's' : ''} ago';
+      }
       if (diff.inHours >= 1) return '${diff.inHours} hr ago';
       if (diff.inMinutes >= 1) return '${diff.inMinutes} min ago';
       return 'Just now';
@@ -1427,9 +1326,6 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     }
   }
 }
-
-
-// ─── Full-Screen Profile Image Viewer ────────────────────────────────────────
 
 class _FullScreenImageViewer extends StatefulWidget {
   final File image;
@@ -1468,17 +1364,14 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer>
     final isZoomedIn =
         _transformationController.value != Matrix4.identity();
     if (isZoomedIn) {
-      // Zoom back out
       _animation = Matrix4Tween(
         begin: _transformationController.value,
         end: Matrix4.identity(),
       ).animate(
-        CurvedAnimation(
-            parent: _animationController, curve: Curves.easeInOut),
+        CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
       );
       _animationController.forward(from: 0);
     } else {
-      // Zoom into tapped point (2.5x)
       final position = details.localPosition;
       final x = -position.dx * 1.5;
       final y = -position.dy * 1.5;
@@ -1489,8 +1382,7 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer>
         begin: _transformationController.value,
         end: zoomed,
       ).animate(
-        CurvedAnimation(
-            parent: _animationController, curve: Curves.easeInOut),
+        CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
       );
       _animationController.forward(from: 0);
     }
@@ -1512,12 +1404,11 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer>
               color: Colors.black.withValues(alpha: 0.5),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.close_rounded,
-                color: Colors.white, size: 22),
+            child: const Icon(LucideIcons.x, color: Colors.white, size: 20),
           ),
         ),
         title: const Text(
-          'Profile Picture',
+          'Profile picture',
           style: TextStyle(
             color: Colors.white,
             fontSize: 16,
@@ -1528,7 +1419,7 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer>
       ),
       body: GestureDetector(
         onDoubleTapDown: _onDoubleTap,
-        onDoubleTap: () {}, // needed for onDoubleTapDown to fire
+        onDoubleTap: () {},
         child: Center(
           child: InteractiveViewer(
             transformationController: _transformationController,
@@ -1536,10 +1427,7 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer>
             maxScale: 5.0,
             child: Hero(
               tag: 'profile_image',
-              child: Image.file(
-                widget.image,
-                fit: BoxFit.contain,
-              ),
+              child: Image.file(widget.image, fit: BoxFit.contain),
             ),
           ),
         ),

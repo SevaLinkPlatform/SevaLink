@@ -1,13 +1,15 @@
-
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:dio/dio.dart';
-import '../../../data/models/job.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../core/themes/seva_motion.dart';
+import '../../../data/models/job.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/worker_feed_provider.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 
 class SendQuoteScreen extends ConsumerStatefulWidget {
   final Job job;
@@ -33,22 +35,25 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
 
-  final List<String> _timelineUnits = ['Hours', 'Days', 'Weeks'];
+  final List<String> _timelineUnits = const ['Hours', 'Days', 'Weeks'];
 
   @override
   void initState() {
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 600),
+      duration: SevaMotion.enter,
     );
-    _fadeAnimation =
-        CurvedAnimation(parent: _animController, curve: Curves.easeOut);
+    _fadeAnimation = CurvedAnimation(
+      parent: _animController,
+      curve: SevaMotion.easeOut,
+    );
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.08),
+      begin: const Offset(0, 0.04),
       end: Offset.zero,
     ).animate(
-        CurvedAnimation(parent: _animController, curve: Curves.easeOut));
+      CurvedAnimation(parent: _animController, curve: SevaMotion.easeOut),
+    );
     _animController.forward();
   }
 
@@ -74,13 +79,18 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
       int workerId = 0;
       try {
         final meRes = await dioClient.dio.get('/workers/me');
-        final status = meRes.data['status']?.toString().toUpperCase() ?? 'PENDING';
+        final status =
+            meRes.data['status']?.toString().toUpperCase() ?? 'PENDING';
         if (status != 'VERIFIED') {
           final reason = meRes.data['rejectionReason']?.toString() ?? '';
           if (status == 'REJECTED') {
-            throw Exception('Cannot send quotes. Your worker account has been REJECTED by physical verification. Reason: $reason');
+            throw Exception(
+              'Cannot send quotes. Your worker account has been rejected by physical verification. Reason: $reason',
+            );
           } else {
-            throw Exception('Cannot send quotes. Your worker account is PENDING physical verification.');
+            throw Exception(
+              'Cannot send quotes. Your worker account is pending physical verification.',
+            );
           }
         }
         workerId = (meRes.data['id'] as num?)?.toInt() ?? 0;
@@ -88,16 +98,16 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
         if (e is Exception && e.toString().contains('Cannot send quotes')) {
           rethrow;
         }
-        throw Exception('Worker profile not found. Please complete your profile first.');
+        throw Exception(
+          'Worker profile not found. Please complete your profile first.',
+        );
       }
 
       if (workerId == 0) throw Exception('Worker profile not found');
 
-      // Build ETA string e.g. "3 Days"
       final eta =
           '${_timelineController.text} ${_timelineUnits[_selectedTimeline]}';
 
-      // POST /api/quotations
       await dioClient.dio.post(
         '/quotations',
         data: {
@@ -109,16 +119,16 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
         },
       );
 
-      // Refresh the feed so the job count updates
       ref.read(workerFeedProvider.notifier).refresh();
 
+      if (!mounted) return;
       setState(() {
         _isSubmitting = false;
         _submitted = true;
       });
     } catch (e) {
-      setState(() => _isSubmitting = false);
       if (!mounted) return;
+      setState(() => _isSubmitting = false);
       String errorMessage = e.toString().replaceAll('Exception: ', '');
       if (e is DioException && e.response?.data != null) {
         final data = e.response?.data;
@@ -127,7 +137,7 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
         } else if (data is String && data.isNotEmpty) {
           errorMessage = data;
         } else {
-          errorMessage = 'Server Error: $data';
+          errorMessage = 'Server error: $data';
         }
       }
       ScaffoldMessenger.of(context).showSnackBar(
@@ -136,10 +146,11 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
             errorMessage,
             style: const TextStyle(color: Colors.white),
           ),
-          backgroundColor: const Color(0xFFDC2626),
+          backgroundColor: context.sevaColors.danger,
           behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          ),
           margin: const EdgeInsets.all(16),
         ),
       );
@@ -148,161 +159,120 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
 
   @override
   Widget build(BuildContext context) {
-    if (_submitted) return _buildSuccessScreen(context);
+    final c = context.sevaColors;
+    if (_submitted) return _buildSuccessScreen(context, c);
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      backgroundColor: c.bodyBg,
+      appBar: SevaAppBar(
+        title: 'Send quote',
+        subtitle: 'Submit your bid for this job',
+        showBack: true,
+        onBack: () => context.pop(),
+      ),
       body: FadeTransition(
         opacity: _fadeAnimation,
         child: SlideTransition(
           position: _slideAnimation,
-          child: CustomScrollView(
-            slivers: [
-              _buildAppBar(context),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 100),
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildJobSummaryCard(),
-                        const SizedBox(height: 24),
-                        _buildSectionLabel('Your Quote Amount *'),
-                        const SizedBox(height: 10),
-                        _buildAmountField(),
-                        const SizedBox(height: 6),
-                        _buildBudgetHint(),
-                        const SizedBox(height: 24),
-                        _buildSectionLabel('Estimated Completion Time *'),
-                        const SizedBox(height: 10),
-                        _buildTimelineRow(),
-                        const SizedBox(height: 24),
-                        _buildSectionLabel('Your Message to Client *'),
-                        const SizedBox(height: 10),
-                        _buildMessageField(),
-                        const SizedBox(height: 24),
-                        _buildTipsCard(),
-                      ],
-                    ),
-                  ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildJobSummaryCard(c),
+                  const SizedBox(height: 22),
+                  _buildSectionLabel(c, 'Your quote amount *'),
+                  const SizedBox(height: 8),
+                  _buildAmountField(c),
+                  const SizedBox(height: 6),
+                  _buildBudgetHint(c),
+                  const SizedBox(height: 22),
+                  _buildSectionLabel(c, 'Estimated completion time *'),
+                  const SizedBox(height: 8),
+                  _buildTimelineRow(c),
+                  const SizedBox(height: 22),
+                  _buildSectionLabel(c, 'Your message to client *'),
+                  const SizedBox(height: 8),
+                  _buildMessageField(c),
+                  const SizedBox(height: 22),
+                  _buildTipsCard(c),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      bottomNavigationBar: _buildSubmitBar(c),
+    );
+  }
+
+  Widget _buildJobSummaryCard(SevaLinkColors c) {
+    return SevaCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(LucideIcons.briefcase, color: c.accent, size: 15),
+              const SizedBox(width: 6),
+              Text(
+                'Job summary',
+                style: TextStyle(
+                  color: c.textSecondary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
           ),
-        ),
-      ),
-      bottomNavigationBar: _buildSubmitBar(context),
-    );
-  }
-
-  Widget _buildAppBar(BuildContext context) {
-    return SliverAppBar(
-      pinned: true,
-      backgroundColor: const Color(0xFF054A29),
-      leading: GestureDetector(
-        onTap: () => context.pop(),
-        child: Container(
-          margin: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.2),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(Icons.arrow_back_ios_new_rounded,
-              color: Colors.white, size: 18),
-        ),
-      ),
-      title: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Send Quote',
-            style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold),
-          ),
-          Text(
-            'Submit your bid for this job',
-            style: TextStyle(color: Colors.white70, fontSize: 12),
-          ),
-        ],
-      ),
-      expandedHeight: 70,
-    );
-  }
-
-  Widget _buildJobSummaryCard() {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF2A9134), Color(0xFF3FA34D)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF2A9134).withValues(alpha: 0.3),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.work_outline_rounded,
-                  color: Colors.white70, size: 14),
-              SizedBox(width: 6),
-              Text('Job Summary',
-                  style: TextStyle(color: Colors.white70, fontSize: 12)),
-            ],
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
             widget.job.title,
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: c.textPrimary,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              const Icon(Icons.location_on_outlined,
-                  color: Colors.white60, size: 14),
+              Icon(LucideIcons.mapPin, color: c.textMuted, size: 14),
               const SizedBox(width: 4),
-              Text(widget.job.location,
-                  style: const TextStyle(
-                      color: Colors.white70, fontSize: 13)),
-              const Spacer(),
-              const Icon(Icons.access_time_rounded,
-                  color: Colors.white60, size: 14),
+              Expanded(
+                child: Text(
+                  widget.job.location,
+                  style: TextStyle(color: c.textSecondary, fontSize: 13),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Icon(LucideIcons.clock, color: c.textMuted, size: 14),
               const SizedBox(width: 4),
-              Text(widget.job.postedAt,
-                  style: const TextStyle(
-                      color: Colors.white70, fontSize: 13)),
+              Text(
+                widget.job.postedAt,
+                style: TextStyle(color: c.textSecondary, fontSize: 13),
+              ),
             ],
           ),
           const SizedBox(height: 12),
           Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(10),
+              color: c.accentSoft,
+              borderRadius: BorderRadius.circular(AppTheme.radiusTag),
             ),
             child: Text(
               'Budget: Rs. ${widget.job.minBudget} - Rs. ${widget.job.maxBudget}',
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: c.accent,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
             ),
           ),
         ],
@@ -310,63 +280,62 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
     );
   }
 
-  Widget _buildSectionLabel(String text) {
+  Widget _buildSectionLabel(SevaLinkColors c, String text) {
     return Text(
       text,
       style: TextStyle(
         fontSize: 14,
-        fontWeight: FontWeight.w700,
-        color: context.sevaColors.textPrimary,
-        letterSpacing: 0.2,
+        fontWeight: FontWeight.w600,
+        color: c.textPrimary,
       ),
     );
   }
 
-  InputDecoration _fieldDecoration(String hint) {
-    final colors = context.sevaColors;
+  InputDecoration _fieldDecoration(SevaLinkColors c, String hint) {
     return InputDecoration(
       hintText: hint,
       hintStyle: TextStyle(
-          color: colors.textSecondary, fontWeight: FontWeight.normal),
+        color: c.textMuted,
+        fontWeight: FontWeight.normal,
+      ),
       filled: true,
-      fillColor: colors.inputFill,
-      border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none),
+      fillColor: c.inputFill,
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: colors.border, width: 1)),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        borderSide: BorderSide(color: c.border, width: 1),
+      ),
       focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide:
-              const BorderSide(color: Color(0xFF054A29), width: 2)),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        borderSide: BorderSide(color: c.accent, width: 1.5),
+      ),
       errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide:
-              const BorderSide(color: Color(0xFFEF4444), width: 1.5)),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        borderSide: BorderSide(color: c.danger, width: 1.5),
+      ),
       focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide:
-              const BorderSide(color: Color(0xFFEF4444), width: 2)),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        borderSide: BorderSide(color: c.danger, width: 1.5),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
     );
   }
 
-  Widget _buildAmountField() {
+  Widget _buildAmountField(SevaLinkColors c) {
     return TextFormField(
       controller: _amountController,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: context.sevaColors.textPrimary),
-      decoration: _fieldDecoration('Enter your quote amount').copyWith(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: c.textPrimary,
+        fontFeatures: AppTheme.tabularFigures,
+      ),
+      decoration: _fieldDecoration(c, 'Enter your quote amount').copyWith(
         prefixText: 'Rs. ',
-        prefixStyle: const TextStyle(
-          color: Color(0xFF054A29),
-          fontWeight: FontWeight.bold,
+        prefixStyle: TextStyle(
+          color: c.accent,
+          fontWeight: FontWeight.w600,
           fontSize: 16,
         ),
       ),
@@ -379,24 +348,23 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
     );
   }
 
-  Widget _buildBudgetHint() {
+  Widget _buildBudgetHint(SevaLinkColors c) {
     return Padding(
       padding: const EdgeInsets.only(left: 4),
       child: Row(
         children: [
-          const Icon(Icons.info_outline_rounded,
-              size: 13, color: Color(0xFF9CA3AF)),
+          Icon(LucideIcons.info, size: 13, color: c.textMuted),
           const SizedBox(width: 5),
           Text(
-            'Client budget: Rs. ${widget.job.minBudget} – Rs. ${widget.job.maxBudget}',
-            style: const TextStyle(fontSize: 12, color: Color(0xFF9CA3AF)),
+            'Client budget: Rs. ${widget.job.minBudget} - Rs. ${widget.job.maxBudget}',
+            style: TextStyle(fontSize: 12, color: c.textMuted),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildTimelineRow() {
+  Widget _buildTimelineRow(SevaLinkColors c) {
     return Row(
       children: [
         Expanded(
@@ -405,48 +373,46 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: context.sevaColors.textPrimary),
-            decoration: _fieldDecoration('e.g. 3'),
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: c.textPrimary,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+            decoration: _fieldDecoration(c, 'e.g. 3'),
             validator: (val) {
               if (val == null || val.isEmpty) return 'Required';
               return null;
             },
           ),
         ),
-        const SizedBox(width: 12),
-        // Timeline unit toggle
+        const SizedBox(width: 10),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-            color: context.sevaColors.cardBg,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: context.sevaColors.border, width: 1),
+            color: c.cardBg,
+            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+            border: Border.all(color: c.border, width: 1),
           ),
           child: Row(
             children: List.generate(_timelineUnits.length, (i) {
               final selected = _selectedTimeline == i;
-              return GestureDetector(
+              return SevaTapScale(
                 onTap: () => setState(() => _selectedTimeline = i),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 10),
+                  duration: SevaMotion.fast,
+                  curve: SevaMotion.easeOut,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                   decoration: BoxDecoration(
-                    color: selected
-                        ? const Color(0xFF054A29)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
+                    color: selected ? c.accent : Colors.transparent,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusTag),
                   ),
                   child: Text(
                     _timelineUnits[i],
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: selected
-                          ? Colors.white
-                          : context.sevaColors.textSecondary,
+                      color: selected ? Colors.white : c.textSecondary,
                     ),
                   ),
                 ),
@@ -458,14 +424,15 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
     );
   }
 
-  Widget _buildMessageField() {
+  Widget _buildMessageField(SevaLinkColors c) {
     return TextFormField(
       controller: _messageController,
       maxLines: 5,
-      style: TextStyle(
-          fontSize: 15, color: context.sevaColors.textPrimary, height: 1.5),
+      style: TextStyle(fontSize: 14, color: c.textPrimary, height: 1.5),
       decoration: _fieldDecoration(
-          'Introduce yourself and explain why you\'re the best fit for this job. Mention your experience, tools you\'ll use, and any questions you have...'),
+        c,
+        'Introduce yourself and explain why you are a good fit. Mention your experience, tools, and any questions...',
+      ),
       validator: (val) {
         if (val == null || val.trim().isEmpty) {
           return 'Please write a message to the client';
@@ -478,208 +445,151 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
     );
   }
 
-  Widget _buildTipsCard() {
-    final isDark = context.isDark;
+  Widget _buildTipsCard(SevaLinkColors c) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0D2218) : const Color(0xFFF0FDF4),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-            color: isDark ? const Color(0xFF166534) : const Color(0xFF86EFAC),
-            width: 1),
+        color: c.cardBg2,
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        border: Border.all(color: c.border, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.lightbulb_outline_rounded,
-                  color: Color(0xFF16A34A), size: 16),
-              SizedBox(width: 8),
+              Icon(LucideIcons.lightbulb, color: c.accent, size: 16),
+              const SizedBox(width: 8),
               Text(
-                'Tips for a winning quote',
+                'Tips for a clear quote',
                 style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF16A34A)),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: c.textPrimary,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          _buildTip('Be competitive but realistic with your price'),
-          _buildTip('Mention your relevant experience clearly'),
-          _buildTip('Respond quickly — clients prefer fast responses'),
+          _buildTip(c, 'Be competitive and realistic with your price'),
+          _buildTip(c, 'Mention your relevant experience clearly'),
+          _buildTip(c, 'Respond promptly when clients follow up'),
         ],
       ),
     );
   }
 
-  Widget _buildTip(String text) {
+  Widget _buildTip(SevaLinkColors c, String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 5),
-            child: Icon(Icons.check_circle_outline_rounded,
-                color: Color(0xFF16A34A), size: 13),
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Icon(LucideIcons.checkCircle2, color: c.accent, size: 13),
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(text,
-                style: TextStyle(
-                    fontSize: 13,
-                    color: context.sevaColors.textPrimary,
-                    height: 1.4)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSubmitBar(BuildContext context) {
-    final colors = context.sevaColors;
-    final isDark  = context.isDark;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        boxShadow: [
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withValues(alpha: 0.3)
-                : Colors.black.withValues(alpha: 0.06),
-            blurRadius: 20,
-            offset: const Offset(0, -5),
-          ),
-        ],
-      ),
-      child: ElevatedButton(
-        onPressed: _isSubmitting ? null : _submitQuote,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF054A29),
-          foregroundColor: Colors.white,
-          disabledBackgroundColor:
-              const Color(0xFF054A29).withValues(alpha: 0.6),
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          elevation: 0,
-        ),
-        child: _isSubmitting
-            ? const SizedBox(
-                height: 22,
-                width: 22,
-                child: CircularProgressIndicator(
-                    color: Colors.white, strokeWidth: 2.5),
-              )
-            : const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.send_rounded, size: 20),
-                  SizedBox(width: 10),
-                  Text(
-                    'Submit Quote',
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.3),
-                  ),
-                ],
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                color: c.textSecondary,
+                height: 1.4,
               ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildSuccessScreen(BuildContext context) {
-    final colors = context.sevaColors;
+  Widget _buildSubmitBar(SevaLinkColors c) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        border: Border(top: BorderSide(color: c.border, width: 1)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SevaButton(
+          label: 'Submit quote',
+          icon: LucideIcons.send,
+          loading: _isSubmitting,
+          onPressed: _isSubmitting ? null : _submitQuote,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSuccessScreen(BuildContext context, SevaLinkColors c) {
     return Scaffold(
-      backgroundColor: colors.bodyBg,
+      backgroundColor: c.bodyBg,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.all(28),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 700),
-                curve: Curves.elasticOut,
-                builder: (context, value, child) =>
-                    Transform.scale(scale: value, child: child),
-                child: Container(
-                  width: 120,
-                  height: 120,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFF0FDF4),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.check_circle_rounded,
-                    color: Color(0xFF054A29),
-                    size: 70,
-                  ),
+              Container(
+                width: 88,
+                height: 88,
+                decoration: BoxDecoration(
+                  color: c.positiveBg,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  LucideIcons.checkCircle2,
+                  color: c.positive,
+                  size: 48,
                 ),
               ),
-              const SizedBox(height: 32),
-              const Text(
-                'Quote Sent!',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF054A29),
-                ),
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 24),
               Text(
-                'Your quote for "${widget.job.title}" has been sent successfully. The client will review it and get back to you.',
+                'Quote sent',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w600,
+                  color: c.textPrimary,
+                  letterSpacing: -0.3,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Your quote for "${widget.job.title}" has been sent. The client will review it and respond shortly.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 15,
-                    color: colors.textSecondary,
-                    height: 1.6),
+                  fontSize: 14,
+                  color: c.textSecondary,
+                  height: 1.5,
+                ),
               ),
-              const SizedBox(height: 40),
-              _buildSuccessStat('Quote Amount',
-                  'Rs. ${_amountController.text}', Icons.payments_rounded),
-              const SizedBox(height: 12),
+              const SizedBox(height: 28),
               _buildSuccessStat(
-                'Estimated Time',
+                c,
+                'Quote amount',
+                'Rs. ${_amountController.text}',
+                LucideIcons.wallet,
+              ),
+              const SizedBox(height: 10),
+              _buildSuccessStat(
+                c,
+                'Estimated time',
                 '${_timelineController.text} ${_timelineUnits[_selectedTimeline]}',
-                Icons.schedule_rounded,
+                LucideIcons.clock,
               ),
-              const SizedBox(height: 40),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => context.go('/worker/home'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF054A29),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16)),
-                    elevation: 0,
-                  ),
-                  child: const Text(
-                    'Back to Dashboard',
-                    style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextButton(
+              const SizedBox(height: 28),
+              SevaButton(
+                label: 'Back to dashboard',
                 onPressed: () => context.go('/worker/home'),
-                child: const Text(
-                  'View My Jobs',
-                  style: TextStyle(
-                      color: Color(0xFF054A29),
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15),
-                ),
+              ),
+              const SizedBox(height: 10),
+              SevaButton(
+                label: 'View my jobs',
+                variant: SevaButtonVariant.ghost,
+                onPressed: () => context.go('/worker/home'),
               ),
             ],
           ),
@@ -688,32 +598,39 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
     );
   }
 
-  Widget _buildSuccessStat(String label, String value, IconData icon) {
-    final colors = context.sevaColors;
-    return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      decoration: BoxDecoration(
-        color: colors.cardBg2,
-        borderRadius: BorderRadius.circular(14),
-      ),
+  Widget _buildSuccessStat(
+    SevaLinkColors c,
+    String label,
+    String value,
+    IconData icon,
+  ) {
+    return SevaCard(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
-          Icon(icon, color: const Color(0xFF054A29), size: 22),
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: c.accentSoft,
+              borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+            ),
+            child: Icon(icon, color: c.accent, size: 18),
+          ),
           const SizedBox(width: 14),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label,
-                  style: TextStyle(
-                      fontSize: 12, color: colors.textSecondary)),
+              Text(label, style: TextStyle(fontSize: 12, color: c.textMuted)),
               const SizedBox(height: 2),
               Text(
                 value,
                 style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: colors.textPrimary),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: c.textPrimary,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
               ),
             ],
           ),

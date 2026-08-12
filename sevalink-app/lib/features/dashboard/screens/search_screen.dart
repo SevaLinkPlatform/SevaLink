@@ -1,67 +1,81 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:geolocator/geolocator.dart';
-import '../../../providers/search_provider.dart';
-import '../../../data/models/worker_search_result.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import '../../../core/themes/app_theme.dart';
+import '../../../core/themes/seva_motion.dart';
 import '../../../data/models/search_suggestion.dart';
-
+import '../../../data/models/worker_search_result.dart';
+import '../../../providers/search_provider.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 
 // CATEGORY DATA
-
 
 class _CategoryOption {
   final String label;
   final String apiValue;
   final IconData icon;
-  final Color iconColor;
-  const _CategoryOption(this.label, this.apiValue, this.icon, this.iconColor);
+  const _CategoryOption(this.label, this.apiValue, this.icon);
 }
 
 const _kCategories = [
-  _CategoryOption('Electrician', 'ELECTRICIAN', Icons.bolt, Color(0xFF5BBA6F)),
-  _CategoryOption('Plumber',     'PLUMBER',     Icons.plumbing, Color(0xFF2A9134)),
-  _CategoryOption('Carpenter',   'CARPENTER',   Icons.handyman, Color(0xFF8D6E63)),
-  _CategoryOption('Painter',     'PAINTER',     Icons.palette, Color(0xFF3FA34D)),
-  _CategoryOption('Cleaner',     'CLEANER',     Icons.cleaning_services, Color(0xFF5BBA6F)),
-  _CategoryOption('Mechanic',    'MECHANIC',    Icons.settings, Color(0xFF137547)),
-  _CategoryOption('Gardener',    'GARDENER',    Icons.eco, Color(0xFF4CAF50)),
-  _CategoryOption('Technician',  'TECHNICIAN',  Icons.laptop, Color(0xFF2A9134)),
+  _CategoryOption('Electrician', 'ELECTRICIAN', LucideIcons.zap),
+  _CategoryOption('Plumber', 'PLUMBER', LucideIcons.wrench),
+  _CategoryOption('Carpenter', 'CARPENTER', LucideIcons.hammer),
+  _CategoryOption('Painter', 'PAINTER', LucideIcons.paintbrush),
+  _CategoryOption('Cleaner', 'CLEANER', LucideIcons.sparkles),
+  _CategoryOption('Mechanic', 'MECHANIC', LucideIcons.settings),
+  _CategoryOption('Gardener', 'GARDENER', LucideIcons.leaf),
+  _CategoryOption('Technician', 'TECHNICIAN', LucideIcons.laptop),
 ];
 
-
 // ENUMS
-
 
 enum _ActivePanel { none, filters, sort }
 
-
-// ENUMS
-
-
-enum _SortOption { relevant, ratingHigh, mostReviews, priceLow, priceHigh, mostExperienced }
+enum _SortOption {
+  relevant,
+  ratingHigh,
+  mostReviews,
+  priceLow,
+  priceHigh,
+  mostExperienced,
+}
 
 extension _SortOptionX on _SortOption {
   String get label {
     switch (this) {
-      case _SortOption.relevant:        return 'Relevance';
-      case _SortOption.ratingHigh:      return 'Highest Rated';
-      case _SortOption.mostReviews:     return 'Most Reviews';
-      case _SortOption.priceLow:        return 'Price: Low to High';
-      case _SortOption.priceHigh:       return 'Price: High to Low';
-      case _SortOption.mostExperienced: return 'Most Experienced';
+      case _SortOption.relevant:
+        return 'Relevance';
+      case _SortOption.ratingHigh:
+        return 'Highest rated';
+      case _SortOption.mostReviews:
+        return 'Most reviews';
+      case _SortOption.priceLow:
+        return 'Price: Low to high';
+      case _SortOption.priceHigh:
+        return 'Price: High to low';
+      case _SortOption.mostExperienced:
+        return 'Most experienced';
     }
   }
 
   String get shortLabel {
     switch (this) {
-      case _SortOption.relevant:        return 'Relevance';
-      case _SortOption.ratingHigh:      return 'Top Rated';
-      case _SortOption.mostReviews:     return 'Most Reviews';
-      case _SortOption.priceLow:        return 'Price ↑';
-      case _SortOption.priceHigh:       return 'Price ↓';
-      case _SortOption.mostExperienced: return 'Experience';
+      case _SortOption.relevant:
+        return 'Relevance';
+      case _SortOption.ratingHigh:
+        return 'Top rated';
+      case _SortOption.mostReviews:
+        return 'Most reviews';
+      case _SortOption.priceLow:
+        return 'Price low';
+      case _SortOption.priceHigh:
+        return 'Price high';
+      case _SortOption.mostExperienced:
+        return 'Experience';
     }
   }
 }
@@ -71,19 +85,27 @@ enum _MinRating { fourHalf, four, threeHalf, all }
 extension _MinRatingX on _MinRating {
   String get label {
     switch (this) {
-      case _MinRating.fourHalf:  return '4.5+';
-      case _MinRating.four:      return '4.0+';
-      case _MinRating.threeHalf: return '3.5+';
-      case _MinRating.all:       return 'All';
+      case _MinRating.fourHalf:
+        return '4.5+';
+      case _MinRating.four:
+        return '4.0+';
+      case _MinRating.threeHalf:
+        return '3.5+';
+      case _MinRating.all:
+        return 'All';
     }
   }
 
   double? get value {
     switch (this) {
-      case _MinRating.fourHalf:  return 4.5;
-      case _MinRating.four:      return 4.0;
-      case _MinRating.threeHalf: return 3.5;
-      case _MinRating.all:       return null;
+      case _MinRating.fourHalf:
+        return 4.5;
+      case _MinRating.four:
+        return 4.0;
+      case _MinRating.threeHalf:
+        return 3.5;
+      case _MinRating.all:
+        return null;
     }
   }
 }
@@ -93,25 +115,34 @@ enum _PriceBand { any, under1000, band1000_1500, band1500_2000, above2000 }
 extension _PriceBandX on _PriceBand {
   String get label {
     switch (this) {
-      case _PriceBand.any:           return 'Any Price';
-      case _PriceBand.under1000:     return 'Under Rs. 1,000';
-      case _PriceBand.band1000_1500: return 'Rs. 1,000 – 1,500';
-      case _PriceBand.band1500_2000: return 'Rs. 1,500 – 2,000';
-      case _PriceBand.above2000:     return 'Above Rs. 2,000';
+      case _PriceBand.any:
+        return 'Any price';
+      case _PriceBand.under1000:
+        return 'Under Rs. 1,000';
+      case _PriceBand.band1000_1500:
+        return 'Rs. 1,000 – 1,500';
+      case _PriceBand.band1500_2000:
+        return 'Rs. 1,500 – 2,000';
+      case _PriceBand.above2000:
+        return 'Above Rs. 2,000';
     }
   }
 
   bool matches(int rate) {
     switch (this) {
-      case _PriceBand.any:           return true;
-      case _PriceBand.under1000:     return rate < 1000;
-      case _PriceBand.band1000_1500: return rate >= 1000 && rate <= 1500;
-      case _PriceBand.band1500_2000: return rate > 1500 && rate <= 2000;
-      case _PriceBand.above2000:     return rate > 2000;
+      case _PriceBand.any:
+        return true;
+      case _PriceBand.under1000:
+        return rate < 1000;
+      case _PriceBand.band1000_1500:
+        return rate >= 1000 && rate <= 1500;
+      case _PriceBand.band1500_2000:
+        return rate > 1500 && rate <= 2000;
+      case _PriceBand.above2000:
+        return rate > 2000;
     }
   }
 }
-
 
 // SEARCH SCREEN
 
@@ -129,27 +160,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Timer? _debounce;
   Timer? _debounceSuggestions;
 
-  // Filter & sort state
-  _SortOption _sortOption  = _SortOption.relevant;
-  _MinRating  _minRating   = _MinRating.all;
-  _PriceBand  _priceBand   = _PriceBand.any;
-  bool        _verifiedOnly = false;
-  String?     _selectedCategory;
+  _SortOption _sortOption = _SortOption.relevant;
+  _MinRating _minRating = _MinRating.all;
+  _PriceBand _priceBand = _PriceBand.any;
+  bool _verifiedOnly = false;
+  String? _selectedCategory;
   _ActivePanel _activePanel = _ActivePanel.none;
 
-  // In-memory recent searches (most-recent first, max 5)
   final List<String> _recentSearches = [];
 
-  // GPS coordinates
   double? _lat;
   double? _lng;
 
-  static const _orange = Color(0xFF2A9134);
-  static const _bg     = Color(0xFFF2F3F7);
-
-  //  Helpers
-
-  /// Client-side filter + sort applied on top of the backend results.
   List<WorkerSearchResult> _applyFilters(List<WorkerSearchResult> raw) {
     final isAvailableOnly = ref.watch(searchProvider).isAvailableOnly;
     final list = raw.where((w) {
@@ -157,7 +179,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (_verifiedOnly && !w.isVerified) return false;
       final minVal = _minRating.value;
       if (minVal != null && w.rating < minVal) return false;
-      if (!_priceBand.matches(w.hourlyRate))    return false;
+      if (!_priceBand.matches(w.hourlyRate)) return false;
       return true;
     }).toList();
 
@@ -178,7 +200,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         list.sort((a, b) => b.totalJobs.compareTo(a.totalJobs));
         break;
       default:
-        break; // backend order for relevant
+        break;
     }
     return list;
   }
@@ -194,26 +216,39 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   String _mapDbCategoryToApiValue(String name) {
     switch (name.toLowerCase()) {
-      case 'electrical': case 'electrician': return 'ELECTRICIAN';
-      case 'plumbing':   case 'plumber':     return 'PLUMBER';
-      case 'carpentry':  case 'carpenter':   return 'CARPENTER';
-      case 'painting':   case 'painter':     return 'PAINTER';
-      case 'cleaning':   case 'cleaner':     return 'CLEANER';
-      case 'mechanic':                       return 'MECHANIC';
-      case 'gardener':                       return 'GARDENER';
-      case 'technician':                     return 'TECHNICIAN';
-      default:                               return name.toUpperCase();
+      case 'electrical':
+      case 'electrician':
+        return 'ELECTRICIAN';
+      case 'plumbing':
+      case 'plumber':
+        return 'PLUMBER';
+      case 'carpentry':
+      case 'carpenter':
+        return 'CARPENTER';
+      case 'painting':
+      case 'painter':
+        return 'PAINTER';
+      case 'cleaning':
+      case 'cleaner':
+        return 'CLEANER';
+      case 'mechanic':
+        return 'MECHANIC';
+      case 'gardener':
+        return 'GARDENER';
+      case 'technician':
+        return 'TECHNICIAN';
+      default:
+        return name.toUpperCase();
     }
   }
-
-  // Lifecycle 
 
   @override
   void initState() {
     super.initState();
-    _focusNode.addListener(() { if (mounted) setState(() {}); });
-    
-    // Clear/reset search state fresh if we came here without pre-selected category
+    _focusNode.addListener(() {
+      if (mounted) setState(() {});
+    });
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.initialCategory == null) {
         ref.read(searchProvider.notifier).reset();
@@ -234,12 +269,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (widget.initialCategory != null) {
         _selectedCategory = widget.initialCategory;
         WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
           ref.read(searchProvider.notifier).searchByCategory(
-            widget.initialCategory!, lat: _lat, lng: _lng,
-          );
+                widget.initialCategory!,
+                lat: _lat,
+                lng: _lng,
+              );
         });
       } else {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _focusNode.requestFocus());
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _focusNode.requestFocus();
+        });
       }
     });
   }
@@ -263,21 +303,29 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       }
       if (perm == LocationPermission.deniedForever) return;
       final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 5)),
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.low,
+          timeLimit: Duration(seconds: 5),
+        ),
       );
-      if (mounted) setState(() { _lat = pos.latitude; _lng = pos.longitude; });
+      if (mounted) {
+        setState(() {
+          _lat = pos.latitude;
+          _lng = pos.longitude;
+        });
+      }
     } catch (_) {}
   }
-
-  // Search actions 
 
   void _onQueryChanged(String value) {
     _debounceSuggestions?.cancel();
     _debounceSuggestions = Timer(const Duration(milliseconds: 150), () {
+      if (!mounted) return;
       ref.read(searchProvider.notifier).fetchSuggestions(value);
     });
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 450), () {
+      if (!mounted) return;
       if (value.trim().isEmpty) {
         ref.read(searchProvider.notifier).reset();
         return;
@@ -285,13 +333,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       final trimmed = value.trim().toUpperCase();
       final matchedCat = _kCategories.firstWhere(
         (c) => c.apiValue == trimmed || c.label.toUpperCase() == trimmed,
-        orElse: () => const _CategoryOption('', '', Icons.search, Colors.grey),
+        orElse: () => const _CategoryOption('', '', LucideIcons.search),
       );
       if (matchedCat.apiValue.isNotEmpty) {
         setState(() => _selectedCategory = matchedCat.apiValue);
-        ref.read(searchProvider.notifier).searchByCategory(matchedCat.apiValue, lat: _lat, lng: _lng);
+        ref
+            .read(searchProvider.notifier)
+            .searchByCategory(matchedCat.apiValue, lat: _lat, lng: _lng);
       } else {
-        ref.read(searchProvider.notifier).search(value, category: _selectedCategory, lat: _lat, lng: _lng);
+        ref
+            .read(searchProvider.notifier)
+            .search(value, category: _selectedCategory, lat: _lat, lng: _lng);
       }
     });
   }
@@ -300,12 +352,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (value.trim().isEmpty) return;
     _focusNode.unfocus();
     _addToRecent(value.trim());
-    ref.read(searchProvider.notifier).search(value, category: _selectedCategory, lat: _lat, lng: _lng);
+    ref
+        .read(searchProvider.notifier)
+        .search(value, category: _selectedCategory, lat: _lat, lng: _lng);
   }
 
   void _clearSearch() {
     _controller.clear();
-    setState(() { _selectedCategory = null; _sortOption = _SortOption.relevant; _minRating = _MinRating.all; _priceBand = _PriceBand.any; _verifiedOnly = false; });
+    setState(() {
+      _selectedCategory = null;
+      _sortOption = _SortOption.relevant;
+      _minRating = _MinRating.all;
+      _priceBand = _PriceBand.any;
+      _verifiedOnly = false;
+    });
     ref.read(searchProvider.notifier).reset();
     _focusNode.requestFocus();
   }
@@ -314,7 +374,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _controller.text = query;
     _focusNode.unfocus();
     _addToRecent(query);
-    ref.read(searchProvider.notifier).search(query, category: _selectedCategory, lat: _lat, lng: _lng);
+    ref
+        .read(searchProvider.notifier)
+        .search(query, category: _selectedCategory, lat: _lat, lng: _lng);
   }
 
   void _tapTrendingCategory(_CategoryOption cat) {
@@ -322,92 +384,94 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _focusNode.unfocus();
     setState(() => _selectedCategory = cat.apiValue);
     _addToRecent(cat.label);
-    ref.read(searchProvider.notifier).searchByCategory(cat.apiValue, lat: _lat, lng: _lng);
+    ref
+        .read(searchProvider.notifier)
+        .searchByCategory(cat.apiValue, lat: _lat, lng: _lng);
   }
-
-  // Build 
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     final searchState = ref.watch(searchProvider);
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: c.bodyBg,
       body: SafeArea(
         child: Column(
           children: [
-            _buildTopBar(),
-            Expanded(child: _buildBody(searchState)),
+            _buildTopBar(c),
+            Expanded(child: _buildBody(c, searchState)),
           ],
         ),
       ),
     );
   }
 
-  // Top bar 
-
-  Widget _buildTopBar() {
+  Widget _buildTopBar(SevaLinkColors c) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
+        color: c.cardBg,
+        border: Border(bottom: BorderSide(color: c.border, width: 1)),
       ),
       padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
       child: Row(
         children: [
-          // Back button
-          GestureDetector(
-            onTap: () => Navigator.of(context).pop(),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              child: Icon(Icons.chevron_left_rounded, size: 28, color: Color(0xFF1A1A1A)),
-            ),
+          IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: Icon(LucideIcons.arrowLeft, size: 20, color: c.textPrimary),
+            tooltip: 'Back',
           ),
           const SizedBox(width: 4),
-          // Search field
           Expanded(
-            child: Row(
-              children: [
-                Icon(Icons.search_rounded, size: 22, color: Colors.grey.shade400),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    focusNode: _focusNode,
-                    onChanged: _onQueryChanged,
-                    onSubmitted: _submitSearch,
-                    textInputAction: TextInputAction.search,
-                    style: const TextStyle(fontSize: 15, color: Color(0xFF1A1A1A)),
-                    decoration: InputDecoration(
-                      hintText: 'Search workers, services...',
-                      hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 15),
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                ),
-                if (_controller.text.isNotEmpty)
-                  GestureDetector(
-                    onTap: _clearSearch,
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: Colors.grey.shade400,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.close_rounded, color: Colors.white, size: 14),
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: c.cardBg2,
+                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                border: Border.all(color: c.border, width: 1),
+              ),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.search, size: 18, color: c.textMuted),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      focusNode: _focusNode,
+                      onChanged: _onQueryChanged,
+                      onSubmitted: _submitSearch,
+                      textInputAction: TextInputAction.search,
+                      style: TextStyle(fontSize: 15, color: c.textPrimary),
+                      decoration: InputDecoration(
+                        hintText: 'Search workers, services...',
+                        hintStyle: TextStyle(color: c.textMuted, fontSize: 14),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        filled: false,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
                       ),
                     ),
                   ),
-              ],
+                  if (_controller.text.isNotEmpty)
+                    GestureDetector(
+                      onTap: _clearSearch,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: c.textMuted.withValues(alpha: 0.25),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          LucideIcons.x,
+                          color: c.textPrimary,
+                          size: 12,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ],
@@ -415,113 +479,127 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  // Body router 
-
-  Widget _buildBody(SearchState state) {
-    // Suggestions overlay when typing
-    if (_focusNode.hasFocus && state.suggestions.isNotEmpty && _controller.text.isNotEmpty) {
-      return _buildSuggestions(state.suggestions);
+  Widget _buildBody(SevaLinkColors c, SearchState state) {
+    if (_focusNode.hasFocus &&
+        state.suggestions.isNotEmpty &&
+        _controller.text.isNotEmpty) {
+      return _buildSuggestions(c, state.suggestions);
     }
 
     switch (state.status) {
       case SearchStatus.initial:
-        return _buildPreSearch();
+        return _buildPreSearch(c);
       case SearchStatus.loading:
         return _buildLoading();
       case SearchStatus.error:
         return _buildError(state.errorMessage ?? 'Unknown error');
       case SearchStatus.success:
         final filtered = _applyFilters(state.results);
-        return _buildResultsView(state.results, filtered, state.query);
+        return _buildResultsView(c, state.results, filtered, state.query);
     }
   }
 
-  //  Pre-search state 
-  Widget _buildPreSearch() {
+  Widget _buildPreSearch(SevaLinkColors c) {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
         if (_recentSearches.isNotEmpty) ...[
-          _sectionHeader(Icons.history_rounded, 'Recent Searches'),
+          _sectionHeader(c, Icons.history_rounded, 'Recent searches'),
           const SizedBox(height: 12),
-          ..._recentSearches.map(_recentItem),
+          ..._recentSearches.map((q) => _recentItem(c, q)),
           const SizedBox(height: 24),
         ],
-        _sectionHeader(Icons.trending_up_rounded, 'Trending Services'),
+        _sectionHeader(c, Icons.trending_up_rounded, 'Popular services'),
         const SizedBox(height: 14),
         Wrap(
           spacing: 10,
           runSpacing: 10,
-          children: _kCategories.map(_trendingChip).toList(),
+          children: _kCategories.map((cat) => _trendingChip(c, cat)).toList(),
         ),
       ],
     );
   }
 
-  Widget _sectionHeader(IconData icon, String title) {
+  Widget _sectionHeader(SevaLinkColors c, IconData icon, String title) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: _orange),
+        Icon(icon, size: 18, color: c.accent),
         const SizedBox(width: 8),
-        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A))),
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: c.textPrimary,
+          ),
+        ),
       ],
     );
   }
 
-  Widget _recentItem(String query) {
-    return GestureDetector(
-      onTap: () => _tapRecent(query),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-        ),
+  Widget _recentItem(SevaLinkColors c, String query) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: SevaCard(
+        onTap: () => _tapRecent(query),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
           children: [
-            Icon(Icons.search_rounded, size: 18, color: Colors.grey.shade400),
+            Icon(LucideIcons.search, size: 16, color: c.textMuted),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(query, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A))),
+              child: Text(
+                query,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: c.textPrimary,
+                ),
+              ),
             ),
-            Icon(Icons.north_west_rounded, size: 16, color: Colors.grey.shade300),
+            Icon(Icons.north_west_rounded, size: 16, color: c.textMuted),
           ],
         ),
       ),
     );
   }
 
-  Widget _trendingChip(_CategoryOption cat) {
-    return GestureDetector(
+  Widget _trendingChip(SevaLinkColors c, _CategoryOption cat) {
+    return SevaTapScale(
       onTap: () => _tapTrendingCategory(cat),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: Colors.grey.shade200),
+          color: c.cardBg,
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          border: Border.all(color: c.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(cat.icon, size: 16, color: _orange),
-            const SizedBox(width: 6),
-            Text(cat.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1A1A1A))),
+            Icon(cat.icon, size: 15, color: c.accent),
+            const SizedBox(width: 7),
+            Text(
+              cat.label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: c.textPrimary,
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  // Suggestions 
-  Widget _buildSuggestions(List<SearchSuggestion> suggestions) {
+  Widget _buildSuggestions(SevaLinkColors c, List<SearchSuggestion> suggestions) {
     return Container(
-      color: Colors.white,
+      color: c.cardBg,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         itemCount: suggestions.length,
-        separatorBuilder: (_, __) => Divider(color: Colors.grey.shade100, height: 1),
+        separatorBuilder: (_, _) => Divider(color: c.divider, height: 1),
         itemBuilder: (context, i) {
           final item = suggestions[i];
           if (item.type == 'WORKER') return const SizedBox.shrink();
@@ -529,22 +607,26 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           IconData icon;
           Color color;
           if (item.type == 'CATEGORY') {
-            icon = Icons.category_rounded;    color = _orange;
+            icon = Icons.category_rounded;
+            color = c.accent;
           } else if (item.type == 'SKILL') {
-            icon = Icons.construction_rounded; color = Colors.green.shade600;
+            icon = Icons.construction_rounded;
+            color = c.accent;
           } else {
-            icon = Icons.search_rounded;       color = Colors.grey.shade600;
+            icon = LucideIcons.search;
+            color = c.textMuted;
           }
 
           return ListTile(
-            leading: Icon(icon, color: color, size: 22),
+            leading: Icon(icon, color: color, size: 20),
             title: RichText(
               text: TextSpan(
-                style: const TextStyle(fontSize: 15, color: Color(0xFF1A1A1A)),
-                children: _highlightMatch(item.text, _controller.text),
+                style: TextStyle(fontSize: 15, color: c.textPrimary),
+                children: _highlightMatch(c, item.text, _controller.text),
               ),
             ),
-            trailing: Icon(Icons.north_west_rounded, color: Colors.grey.shade300, size: 16),
+            trailing:
+                Icon(Icons.north_west_rounded, color: c.textMuted, size: 16),
             contentPadding: const EdgeInsets.symmetric(horizontal: 4),
             onTap: () {
               _controller.text = item.text;
@@ -552,13 +634,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               if (item.type == 'CATEGORY') {
                 final mapped = _mapDbCategoryToApiValue(item.text);
                 final matched = _kCategories.firstWhere(
-                  (c) => c.apiValue == mapped || c.label.toUpperCase() == item.text.toUpperCase() || c.apiValue == item.text.toUpperCase(),
-                  orElse: () => const _CategoryOption('', '', Icons.search, Colors.grey),
+                  (cat) =>
+                      cat.apiValue == mapped ||
+                      cat.label.toUpperCase() == item.text.toUpperCase() ||
+                      cat.apiValue == item.text.toUpperCase(),
+                  orElse: () =>
+                      const _CategoryOption('', '', LucideIcons.search),
                 );
                 if (matched.apiValue.isNotEmpty) {
                   setState(() => _selectedCategory = matched.apiValue);
                   _addToRecent(item.text);
-                  ref.read(searchProvider.notifier).searchByCategory(matched.apiValue, lat: _lat, lng: _lng);
+                  ref
+                      .read(searchProvider.notifier)
+                      .searchByCategory(matched.apiValue, lat: _lat, lng: _lng);
                   return;
                 }
               }
@@ -570,7 +658,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  List<TextSpan> _highlightMatch(String text, String query) {
+  List<TextSpan> _highlightMatch(
+    SevaLinkColors c,
+    String text,
+    String query,
+  ) {
     if (query.isEmpty) return [TextSpan(text: text)];
     final lo = text.toLowerCase();
     final lq = query.toLowerCase();
@@ -578,25 +670,31 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (idx == -1) return [TextSpan(text: text)];
     return [
       TextSpan(text: text.substring(0, idx)),
-      TextSpan(text: text.substring(idx, idx + query.length), style: const TextStyle(fontWeight: FontWeight.bold, color: _orange)),
+      TextSpan(
+        text: text.substring(idx, idx + query.length),
+        style: TextStyle(fontWeight: FontWeight.w600, color: c.accent),
+      ),
       TextSpan(text: text.substring(idx + query.length)),
     ];
   }
 
-  // Results view 
-
-  Widget _buildResultsView(List<WorkerSearchResult> raw, List<WorkerSearchResult> filtered, String query) {
+  Widget _buildResultsView(
+    SevaLinkColors c,
+    List<WorkerSearchResult> raw,
+    List<WorkerSearchResult> filtered,
+    String query,
+  ) {
     return Column(
       children: [
-        _buildFilterSortBar(raw.length, filtered.length),
-        Divider(color: Colors.grey.shade200, height: 1),
+        _buildFilterSortBar(c, raw.length, filtered.length),
+        Divider(color: c.divider, height: 1),
         if (_activePanel == _ActivePanel.filters) ...[
-          _buildFiltersPanel(),
-          Divider(color: Colors.grey.shade200, height: 1),
+          _buildFiltersPanel(c),
+          Divider(color: c.divider, height: 1),
         ],
         if (_activePanel == _ActivePanel.sort) ...[
-          _buildSortPanel(),
-          Divider(color: Colors.grey.shade200, height: 1),
+          _buildSortPanel(c),
+          Divider(color: c.divider, height: 1),
         ],
         Expanded(
           child: filtered.isEmpty
@@ -604,175 +702,158 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (ctx, i) => GestureDetector(
-                    onTap: () => _showWorkerDetails(ctx, filtered[i]),
-                    child: _buildWorkerCard(filtered[i]),
-                  ),
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (ctx, i) => _buildWorkerCard(c, filtered[i]),
                 ),
         ),
       ],
     );
   }
 
-
-
-  //  Filter / sort bar
-
-  Widget _buildFilterSortBar(int total, int shown) {
+  Widget _buildFilterSortBar(SevaLinkColors c, int total, int shown) {
     final countText = shown == total
         ? '$shown result${shown == 1 ? '' : 's'}'
         : '$shown of $total results';
 
     return Container(
-      color: Colors.white,
+      color: c.cardBg,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Row(
         children: [
-          // Filters button
           _ActionPill(
-            icon: Icons.tune_rounded,
+            icon: LucideIcons.slidersHorizontal,
             label: 'Filters',
             isActive: _activePanel == _ActivePanel.filters,
             onTap: () {
               _focusNode.unfocus();
               setState(() {
-                if (_activePanel == _ActivePanel.filters) {
-                  _activePanel = _ActivePanel.none;
-                } else {
-                  _activePanel = _ActivePanel.filters;
-                }
+                _activePanel = _activePanel == _ActivePanel.filters
+                    ? _ActivePanel.none
+                    : _ActivePanel.filters;
               });
             },
           ),
           const SizedBox(width: 10),
-          // Sort button
           _ActionPill(
-            icon: Icons.swap_vert_rounded,
+            icon: LucideIcons.arrowUpDown,
             label: _sortOption.shortLabel,
             isActive: _activePanel == _ActivePanel.sort,
             onTap: () {
               _focusNode.unfocus();
               setState(() {
-                if (_activePanel == _ActivePanel.sort) {
-                  _activePanel = _ActivePanel.none;
-                } else {
-                  _activePanel = _ActivePanel.sort;
-                }
+                _activePanel = _activePanel == _ActivePanel.sort
+                    ? _ActivePanel.none
+                    : _ActivePanel.sort;
               });
             },
           ),
           const Spacer(),
-          // Result count
-          Text(countText, style: TextStyle(fontSize: 13, color: Colors.grey.shade500, fontWeight: FontWeight.w500)),
+          Text(
+            countText,
+            style: TextStyle(
+              fontSize: 13,
+              color: c.textMuted,
+              fontWeight: FontWeight.w500,
+              fontFeatures: AppTheme.tabularFigures,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  //  Inline panels
+  Widget _buildFiltersPanel(SevaLinkColors c) {
+    final labelStyle = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: c.textSecondary,
+      letterSpacing: 0,
+    );
 
-  Widget _buildFiltersPanel() {
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      color: c.cardBg,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // CATEGORY
-          const Text(
-            'CATEGORY',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF3E4E68),
-              letterSpacing: 0.8,
-            ),
-          ),
+          Text('Category', style: labelStyle),
           const SizedBox(height: 10),
-          _buildCategoryChipsInline(),
+          _buildCategoryChipsInline(c),
           const SizedBox(height: 16),
-
-          // MINIMUM RATING
-          const Text(
-            'MINIMUM RATING',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF3E4E68),
-              letterSpacing: 0.8,
-            ),
-          ),
+          Text('Minimum rating', style: labelStyle),
           const SizedBox(height: 10),
-          _buildRatingRowInline(),
+          _buildRatingRowInline(c),
           const SizedBox(height: 16),
-
-          // HOURLY RATE
-          const Text(
-            'HOURLY RATE',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF3E4E68),
-              letterSpacing: 0.8,
-            ),
-          ),
+          Text('Hourly rate', style: labelStyle),
           const SizedBox(height: 10),
-          _buildPriceGridInline(),
+          _buildPriceGridInline(c),
           const SizedBox(height: 16),
-
-          // TOGGLES (Verified Only, Available Now)
-          _buildTogglePillsInline(),
+          _buildTogglePillsInline(c),
           const SizedBox(height: 4),
         ],
       ),
     );
   }
 
-  Widget _buildCategoryChipsInline() {
+  Widget _buildCategoryChipsInline(SevaLinkColors c) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
-        // "All" chip
         GestureDetector(
           onTap: () {
             setState(() {
               _selectedCategory = null;
             });
-            ref.read(searchProvider.notifier).search(_controller.text, category: null, lat: _lat, lng: _lng);
+            ref
+                .read(searchProvider.notifier)
+                .search(_controller.text, category: null, lat: _lat, lng: _lng);
           },
-          child: _filterChip('All', isActive: _selectedCategory == null, icon: null),
+          child: _filterChip(c, 'All', isActive: _selectedCategory == null),
         ),
-        ..._kCategories.map((cat) => GestureDetector(
-          onTap: () {
-            final nextCategory = _selectedCategory == cat.apiValue ? null : cat.apiValue;
-            setState(() {
-              _selectedCategory = nextCategory;
-            });
-            ref.read(searchProvider.notifier).search(_controller.text, category: nextCategory, lat: _lat, lng: _lng);
-          },
-          child: _filterChip(
-            cat.label,
-            isActive: _selectedCategory == cat.apiValue,
-            icon: cat.icon,
-            iconColor: cat.iconColor,
+        ..._kCategories.map(
+          (cat) => GestureDetector(
+            onTap: () {
+              final nextCategory =
+                  _selectedCategory == cat.apiValue ? null : cat.apiValue;
+              setState(() {
+                _selectedCategory = nextCategory;
+              });
+              ref.read(searchProvider.notifier).search(
+                    _controller.text,
+                    category: nextCategory,
+                    lat: _lat,
+                    lng: _lng,
+                  );
+            },
+            child: _filterChip(
+              c,
+              cat.label,
+              isActive: _selectedCategory == cat.apiValue,
+              icon: cat.icon,
+            ),
           ),
-        )),
+        ),
       ],
     );
   }
 
-  Widget _filterChip(String label, {required bool isActive, IconData? icon, Color? iconColor}) {
+  Widget _filterChip(
+    SevaLinkColors c,
+    String label, {
+    required bool isActive,
+    IconData? icon,
+  }) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      duration: SevaMotion.fast,
+      curve: SevaMotion.easeOut,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: isActive ? const Color(0xFF2A9134) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: isActive ? c.accent : c.cardBg,
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         border: Border.all(
-          color: isActive ? const Color(0xFF2A9134) : const Color(0xFFE5E7EB),
-          width: 1.2,
+          color: isActive ? c.accent : c.border,
+          width: 1,
         ),
       ),
       child: Row(
@@ -782,16 +863,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             Icon(
               icon,
               size: 14,
-              color: isActive ? Colors.white : (iconColor ?? const Color(0xFF374151)),
+              color: isActive ? Colors.white : c.accent,
             ),
-            const SizedBox(width: 5),
+            const SizedBox(width: 6),
           ],
           Text(
             label,
             style: TextStyle(
               fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: isActive ? Colors.white : const Color(0xFF374151),
+              fontWeight: FontWeight.w500,
+              color: isActive ? Colors.white : c.textPrimary,
             ),
           ),
         ],
@@ -799,7 +880,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _buildRatingRowInline() {
+  Widget _buildRatingRowInline(SevaLinkColors c) {
     return Row(
       children: _MinRating.values.map((r) {
         final active = _minRating == r;
@@ -812,14 +893,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               });
             },
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
+              duration: SevaMotion.fast,
+              curve: SevaMotion.easeOut,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: active ? const Color(0xFF2A9134) : Colors.white,
-                borderRadius: BorderRadius.circular(24),
+                color: active ? c.accent : c.cardBg,
+                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                 border: Border.all(
-                  color: active ? const Color(0xFF2A9134) : const Color(0xFFE5E7EB),
-                  width: 1.2,
+                  color: active ? c.accent : c.border,
+                  width: 1,
                 ),
               ),
               child: Row(
@@ -827,9 +909,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 children: [
                   if (r != _MinRating.all) ...[
                     Icon(
-                      Icons.star_rounded,
-                      size: 14,
-                      color: active ? Colors.white : const Color(0xFF5BBA6F),
+                      LucideIcons.star,
+                      size: 13,
+                      color: active ? Colors.white : c.warning,
                     ),
                     const SizedBox(width: 4),
                   ],
@@ -837,8 +919,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     r.label,
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: active ? Colors.white : const Color(0xFF374151),
+                      fontWeight: FontWeight.w500,
+                      color: active ? Colors.white : c.textPrimary,
                     ),
                   ),
                 ],
@@ -850,30 +932,30 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _buildPriceGridInline() {
-    final bands = _PriceBand.values.skip(1).toList(); // skip 'any'
+  Widget _buildPriceGridInline(SevaLinkColors c) {
+    final bands = _PriceBand.values.skip(1).toList();
     return Column(
       children: [
         Row(
           children: [
-            Expanded(child: _priceChipInline(bands[0])),
+            Expanded(child: _priceChipInline(c, bands[0])),
             const SizedBox(width: 10),
-            Expanded(child: _priceChipInline(bands[1])),
+            Expanded(child: _priceChipInline(c, bands[1])),
           ],
         ),
         const SizedBox(height: 10),
         Row(
           children: [
-            Expanded(child: _priceChipInline(bands[2])),
+            Expanded(child: _priceChipInline(c, bands[2])),
             const SizedBox(width: 10),
-            Expanded(child: _priceChipInline(bands[3])),
+            Expanded(child: _priceChipInline(c, bands[3])),
           ],
         ),
       ],
     );
   }
 
-  Widget _priceChipInline(_PriceBand band) {
+  Widget _priceChipInline(SevaLinkColors c, _PriceBand band) {
     final active = _priceBand == band;
     return GestureDetector(
       onTap: () {
@@ -882,15 +964,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         });
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        height: 44,
+        duration: SevaMotion.fast,
+        curve: SevaMotion.easeOut,
+        height: 42,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF2A9134) : Colors.white,
-          borderRadius: BorderRadius.circular(24),
+          color: active ? c.accent : c.cardBg,
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
           border: Border.all(
-            color: active ? const Color(0xFF2A9134) : const Color(0xFFE5E7EB),
-            width: 1.2,
+            color: active ? c.accent : c.border,
+            width: 1,
           ),
         ),
         child: Text(
@@ -898,22 +981,23 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: active ? Colors.white : const Color(0xFF374151),
+            fontWeight: FontWeight.w500,
+            color: active ? Colors.white : c.textPrimary,
           ),
         ),
       ),
     );
   }
 
-  Widget _buildTogglePillsInline() {
+  Widget _buildTogglePillsInline(SevaLinkColors c) {
     final isAvailableOnly = ref.watch(searchProvider).isAvailableOnly;
     return Row(
       children: [
         Expanded(
           child: _toggleChipInline(
-            icon: Icons.check_circle_outline_rounded,
-            label: 'Verified Only',
+            c,
+            icon: LucideIcons.shieldCheck,
+            label: 'Verified only',
             active: _verifiedOnly,
             onTap: () {
               setState(() {
@@ -925,11 +1009,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         const SizedBox(width: 10),
         Expanded(
           child: _toggleChipInline(
-            icon: Icons.access_time_rounded,
-            label: 'Available Now',
+            c,
+            icon: LucideIcons.clock,
+            label: 'Available now',
             active: isAvailableOnly,
             onTap: () {
-              ref.read(searchProvider.notifier).toggleAvailabilityFilter(lat: _lat, lng: _lng);
+              ref
+                  .read(searchProvider.notifier)
+                  .toggleAvailabilityFilter(lat: _lat, lng: _lng);
             },
           ),
         ),
@@ -937,7 +1024,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _toggleChipInline({
+  Widget _toggleChipInline(
+    SevaLinkColors c, {
     required IconData icon,
     required String label,
     required bool active,
@@ -946,15 +1034,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        height: 44,
+        duration: SevaMotion.fast,
+        curve: SevaMotion.easeOut,
+        height: 42,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF2A9134) : Colors.white,
-          borderRadius: BorderRadius.circular(24),
+          color: active ? c.accent : c.cardBg,
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
           border: Border.all(
-            color: active ? const Color(0xFF2A9134) : const Color(0xFFE5E7EB),
-            width: 1.2,
+            color: active ? c.accent : c.border,
+            width: 1,
           ),
         ),
         child: Row(
@@ -962,16 +1051,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           children: [
             Icon(
               icon,
-              size: 16,
-              color: active ? Colors.white : const Color(0xFF374151),
+              size: 15,
+              color: active ? Colors.white : c.textSecondary,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: active ? Colors.white : const Color(0xFF374151),
+                fontWeight: FontWeight.w500,
+                color: active ? Colors.white : c.textPrimary,
               ),
             ),
           ],
@@ -980,33 +1069,33 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _buildSortPanel() {
+  Widget _buildSortPanel(SevaLinkColors c) {
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      color: c.cardBg,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Column(
         children: [
           Row(
             children: [
-              Expanded(child: _sortChipInline(_SortOption.relevant)),
+              Expanded(child: _sortChipInline(c, _SortOption.relevant)),
               const SizedBox(width: 10),
-              Expanded(child: _sortChipInline(_SortOption.ratingHigh)),
+              Expanded(child: _sortChipInline(c, _SortOption.ratingHigh)),
             ],
           ),
           const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(child: _sortChipInline(_SortOption.mostReviews)),
+              Expanded(child: _sortChipInline(c, _SortOption.mostReviews)),
               const SizedBox(width: 10),
-              Expanded(child: _sortChipInline(_SortOption.priceLow)),
+              Expanded(child: _sortChipInline(c, _SortOption.priceLow)),
             ],
           ),
           const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(child: _sortChipInline(_SortOption.priceHigh)),
+              Expanded(child: _sortChipInline(c, _SortOption.priceHigh)),
               const SizedBox(width: 10),
-              Expanded(child: _sortChipInline(_SortOption.mostExperienced)),
+              Expanded(child: _sortChipInline(c, _SortOption.mostExperienced)),
             ],
           ),
         ],
@@ -1014,7 +1103,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _sortChipInline(_SortOption opt) {
+  Widget _sortChipInline(SevaLinkColors c, _SortOption opt) {
     final active = _sortOption == opt;
     return GestureDetector(
       onTap: () {
@@ -1023,181 +1112,137 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         });
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        height: 48,
+        duration: SevaMotion.fast,
+        curve: SevaMotion.easeOut,
+        height: 44,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? const Color(0xFF2A9134) : const Color(0xFFF2F3F7),
-          borderRadius: BorderRadius.circular(12),
+          color: active ? c.accent : c.cardBg2,
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          border: Border.all(
+            color: active ? c.accent : c.border,
+            width: 1,
+          ),
         ),
         child: Text(
           opt.label,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: active ? Colors.white : const Color(0xFF2C3E50),
+            fontWeight: FontWeight.w500,
+            color: active ? Colors.white : c.textPrimary,
           ),
         ),
       ),
     );
   }
 
-
-
-  // Worker card 
-
-  Widget _buildWorkerCard(WorkerSearchResult worker) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            spreadRadius: 1,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+  Widget _buildWorkerCard(SevaLinkColors c, WorkerSearchResult worker) {
+    return SevaCard(
+      onTap: () => _showWorkerDetails(context, worker),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Avatar + verified overlay
-          Stack(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: worker.imageUrl != null
-                    ? Image.network(
-                        worker.imageUrl!,
-                        width: 80, height: 80, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _avatarFallback(worker.name),
-                      )
-                    : _avatarFallback(worker.name),
-              ),
-              if (worker.isVerified)
-                Positioned(
-                  bottom: 4, right: 4,
-                  child: Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                    child: const Icon(Icons.verified_rounded, color: _orange, size: 14),
-                  ),
-                ),
-            ],
+          SevaAvatar(
+            imageUrl: worker.imageUrl,
+            name: worker.name,
+            radius: 28,
+            verified: worker.isVerified,
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Name + rate
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
                       child: Text(
                         worker.name,
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (worker.hourlyRate > 0)
+                    if (worker.hourlyRate > 0) ...[
+                      const SizedBox(width: 8),
                       Text(
-                        'LKR ${worker.hourlyRate}',
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: _orange),
+                        'Rs. ${worker.hourlyRate}',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: c.accent,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
                       ),
+                    ],
                   ],
                 ),
-                const SizedBox(height: 2),
-                // Profession & Availability
+                const SizedBox(height: 4),
                 Row(
                   children: [
-                    Text(
-                      '${worker.profession} • ${worker.experienceYears} yrs exp',
-                      style: TextStyle(fontSize: 13, color: Colors.grey.shade600, fontWeight: FontWeight.w500),
+                    Flexible(
+                      child: Text(
+                        '${worker.profession} • ${worker.experienceYears} yrs exp',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: c.textSecondary,
+                          fontWeight: FontWeight.w400,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: worker.isAvailable
-                            ? const Color(0xFFE8F5E9)
-                            : const Color(0xFFECEFF1),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: BoxDecoration(
-                              color: worker.isAvailable
-                                  ? const Color(0xFF4CAF50)
-                                  : const Color(0xFF90A4AE),
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            worker.isAvailable ? 'Available' : 'Busy',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: worker.isAvailable
-                                  ? const Color(0xFF2E7D32)
-                                  : const Color(0xFF546E7A),
-                            ),
-                          ),
-                        ],
-                      ),
+                    SevaStatusBadge(
+                      label: worker.isAvailable ? 'Available' : 'Busy',
+                      tone: worker.isAvailable
+                          ? SevaStatusTone.positive
+                          : SevaStatusTone.neutral,
                     ),
                   ],
                 ),
-                // Location
                 if (worker.location.isNotEmpty) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Row(
                     children: [
-                      Icon(Icons.location_on_outlined, size: 13, color: Colors.grey.shade400),
-                      const SizedBox(width: 3),
+                      Icon(LucideIcons.mapPin, size: 13, color: c.textMuted),
+                      const SizedBox(width: 4),
                       Expanded(
                         child: Text(
                           worker.location,
-                          style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: c.textMuted),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
                   ),
                 ],
                 const SizedBox(height: 8),
-                // Stars + per hour
                 Row(
                   children: [
-                    ...List.generate(5, (i) {
-                      IconData ico;
-                      if (i < worker.rating.floor()) {
-                        ico = Icons.star_rounded;
-                      } else if (i < worker.rating) {
-                        ico = Icons.star_half_rounded;
-                      } else {
-                        ico = Icons.star_outline_rounded;
-                      }
-                      return Icon(ico, color: const Color(0xFF5BBA6F), size: 15);
-                    }),
-                    const SizedBox(width: 5),
+                    Icon(LucideIcons.star, color: c.warning, size: 14),
+                    const SizedBox(width: 4),
                     Text(
                       worker.rating.toStringAsFixed(1),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A)),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
                     ),
                     if (worker.hourlyRate > 0) ...[
                       const Spacer(),
-                      Text('per hour', style: TextStyle(fontSize: 11, color: Colors.grey.shade400)),
+                      Text(
+                        'per hour',
+                        style: TextStyle(fontSize: 11, color: c.textMuted),
+                      ),
                     ],
                   ],
                 ),
@@ -1209,242 +1254,138 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _avatarFallback(String name) {
-    return Container(
-      width: 80, height: 80,
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F8EE),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        name.isNotEmpty ? name[0].toUpperCase() : '?',
-        style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: _orange),
-      ),
-    );
-  }
-
-  //Worker details sheet
-
   void _showWorkerDetails(BuildContext context, WorkerSearchResult worker) {
+    final c = context.sevaColors;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40, height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: worker.imageUrl != null
-                      ? Image.network(worker.imageUrl!, width: 80, height: 80, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _avatarFallback(worker.name))
-                      : _avatarFallback(worker.name),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(worker.name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF1F2937))),
-                      const SizedBox(height: 4),
-                      Text(worker.profession, style: TextStyle(fontSize: 15, color: Colors.grey.shade600, fontWeight: FontWeight.w500)),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Icon(Icons.star_rounded, color: Color(0xFF5BBA6F), size: 18),
-                          const SizedBox(width: 4),
-                          Text(worker.rating.toStringAsFixed(1), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF1F2937))),
-                          if (worker.isVerified) ...[
-                            const SizedBox(width: 12),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(color: const Color(0xFFE8F8EE), borderRadius: BorderRadius.circular(8)),
-                              child: const Row(
-                                children: [
-                                  Icon(Icons.verified_outlined, color: _orange, size: 12),
-                                  SizedBox(width: 4),
-                                  Text('Verified', style: TextStyle(color: _orange, fontSize: 10, fontWeight: FontWeight.bold)),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            const Divider(),
-            const SizedBox(height: 16),
-            _detailRow(Icons.location_on_outlined,    'Location',    worker.location),
-            const SizedBox(height: 12),
-            _detailRow(Icons.work_outline,            'Experience',  '${worker.experienceYears} years'),
-            const SizedBox(height: 12),
-            _detailRow(Icons.payments_outlined,       'Hourly Rate', 'LKR ${worker.hourlyRate} / hour'),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      side: BorderSide(color: Colors.grey.shade300),
-                    ),
-                    child: const Text('Close', style: TextStyle(color: Color(0xFF1F2937), fontWeight: FontWeight.bold)),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      context.push('/client/chat/${worker.id}', extra: {'name': worker.name});
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _orange,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      elevation: 0,
-                    ),
-                    child: const Text('Message', style: TextStyle(fontWeight: FontWeight.bold)),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _detailRow(IconData icon, String label, String value) {
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: Colors.grey.shade500),
-        const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: TextStyle(fontSize: 12, color: Colors.grey.shade400)),
-            const SizedBox(height: 2),
-            Text(value, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF1F2937))),
-          ],
-        ),
-      ],
-    );
-  }
-
-  // Loading 
-
-  Widget _buildLoading() {
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: 4,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (_, __) => _skeletonCard(),
-    );
-  }
-
-  Widget _skeletonCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-      child: Row(
-        children: [
-          Container(width: 80, height: 80, decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(14))),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              _sh(130, 14), const SizedBox(height: 8),
-              _sh(90,  12), const SizedBox(height: 12),
-              _sh(160, 10), const SizedBox(height: 8),
-              _sh(80,  24),
-            ]),
+        decoration: BoxDecoration(
+          color: c.cardBg,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppTheme.radiusSheet),
           ),
-        ],
-      ),
-    );
-  }
-
-  Widget _sh(double w, double h) => Container(
-    width: w, height: h,
-    decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(6)),
-  );
-
-  //  Error 
-  Widget _buildError(String message) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('⚠️', style: TextStyle(fontSize: 48)),
-          const SizedBox(height: 16),
-          const Text('Search failed', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF1A1A1A))),
-          const SizedBox(height: 8),
-          Text(message, textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade500, fontSize: 14)),
-          const SizedBox(height: 20),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: _orange, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-            onPressed: () => ref.read(searchProvider.notifier).search(_controller.text, category: _selectedCategory, lat: _lat, lng: _lng),
-            child: const Text('Retry'),
-          ),
-        ]),
-      ),
-    );
-  }
-
-  //  Empty 
-
-  Widget _buildEmpty(String query, String? category) {
-    return Center(
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 60),
+          border: Border(top: BorderSide(color: c.border, width: 1)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
+        child: SafeArea(
+          top: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const MagnifyingGlassIllustration(size: 110),
-              const SizedBox(height: 24),
-              const Text(
-                'No results found',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E293B),
-                  letterSpacing: -0.2,
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: c.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-              const SizedBox(height: 10),
-              const Text(
-                'Try different keywords or clear some filters',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 15,
-                  color: Color(0xFF64748B),
-                  fontWeight: FontWeight.w500,
-                ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  SevaAvatar(
+                    imageUrl: worker.imageUrl,
+                    name: worker.name,
+                    radius: 32,
+                    verified: worker.isVerified,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          worker.name,
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: c.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          worker.profession,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: c.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(LucideIcons.star, color: c.warning, size: 15),
+                            const SizedBox(width: 4),
+                            Text(
+                              worker.rating.toStringAsFixed(1),
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            if (worker.isVerified) ...[
+                              const SizedBox(width: 10),
+                              const SevaStatusBadge(
+                                label: 'Verified',
+                                tone: SevaStatusTone.positive,
+                                icon: LucideIcons.shieldCheck,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              Divider(color: c.divider, height: 1),
+              const SizedBox(height: 16),
+              _detailRow(c, LucideIcons.mapPin, 'Location', worker.location),
+              const SizedBox(height: 12),
+              _detailRow(
+                c,
+                LucideIcons.briefcase,
+                'Experience',
+                '${worker.experienceYears} years',
+              ),
+              const SizedBox(height: 12),
+              _detailRow(
+                c,
+                LucideIcons.creditCard,
+                'Hourly rate',
+                'Rs. ${worker.hourlyRate} / hour',
+              ),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: SevaButton(
+                      label: 'Close',
+                      variant: SevaButtonVariant.secondary,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SevaButton(
+                      label: 'Message',
+                      icon: LucideIcons.messageSquare,
+                      onPressed: () {
+                        Navigator.pop(context);
+                        context.push(
+                          '/client/chat/${worker.id}',
+                          extra: {'name': worker.name},
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1452,10 +1393,96 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       ),
     );
   }
+
+  Widget _detailRow(
+    SevaLinkColors c,
+    IconData icon,
+    String label,
+    String value,
+  ) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: c.textMuted),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(fontSize: 12, color: c.textMuted),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value.isEmpty ? 'Not specified' : value,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: c.textPrimary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLoading() {
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: 4,
+      separatorBuilder: (_, _) => const SizedBox(height: 12),
+      itemBuilder: (_, _) => SevaCard(
+        child: Row(
+          children: [
+            const SevaSkeleton(
+              width: 56,
+              height: 56,
+              radius: AppTheme.radiusCard,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  SevaSkeleton(width: 140, height: 14),
+                  SizedBox(height: 8),
+                  SevaSkeleton(width: 100, height: 12),
+                  SizedBox(height: 8),
+                  SevaSkeleton(width: 160, height: 10),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildError(String message) {
+    return SevaEmptyState(
+      icon: LucideIcons.alertTriangle,
+      title: 'Search failed',
+      message: message,
+      actionLabel: 'Retry',
+      onAction: () => ref.read(searchProvider.notifier).search(
+            _controller.text,
+            category: _selectedCategory,
+            lat: _lat,
+            lng: _lng,
+          ),
+    );
+  }
+
+  Widget _buildEmpty(String query, String? category) {
+    return const SevaEmptyState(
+      icon: LucideIcons.search,
+      title: 'No results found',
+      message: 'Try different keywords or clear some filters.',
+    );
+  }
 }
-
-
-// ACTION PILL (Filters / Sort buttons)
 
 class _ActionPill extends StatelessWidget {
   final IconData icon;
@@ -1472,33 +1499,36 @@ class _ActionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        duration: SevaMotion.fast,
+        curve: SevaMotion.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isActive ? const Color(0xFF2A9134) : Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: isActive
-              ? Border.all(color: const Color(0xFF2A9134), width: 1.5)
-              : Border.all(color: const Color(0xFFE5E7EB), width: 1.5),
+          color: isActive ? c.accent : c.cardBg,
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          border: Border.all(
+            color: isActive ? c.accent : c.border,
+            width: 1,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               icon,
-              color: isActive ? Colors.white : const Color(0xFF374151),
-              size: 16,
+              color: isActive ? Colors.white : c.textPrimary,
+              size: 15,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
-                color: isActive ? Colors.white : const Color(0xFF374151),
+                color: isActive ? Colors.white : c.textPrimary,
                 fontSize: 13,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -1507,105 +1537,3 @@ class _ActionPill extends StatelessWidget {
     );
   }
 }
-
-class MagnifyingGlassIllustration extends StatelessWidget {
-  final double size;
-  const MagnifyingGlassIllustration({super.key, this.size = 110});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(
-        painter: _MagnifyingGlassPainter(),
-      ),
-    );
-  }
-}
-
-class _MagnifyingGlassPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width * 0.44, size.height * 0.44);
-    final radius = size.width * 0.26;
-
-    // Handle Paint (bottom right)
-    final handlePaint = Paint()
-      ..color = const Color(0xFF137547) // Purple handle
-      ..style = PaintingStyle.fill;
-
-    // Save canvas, rotate to draw handle at 45 degrees
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(0.785398); // 45 degrees in radians (pi/4)
-
-    // Draw the neck of the handle
-    final neckPaint = Paint()
-      ..color = const Color(0xFF137547) // Darker purple neck
-      ..style = PaintingStyle.fill;
-    
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(-size.width * 0.035, radius - 2, size.width * 0.07, size.height * 0.08),
-        const Radius.circular(3),
-      ),
-      neckPaint,
-    );
-
-    // Draw the main handle body (capsule shape)
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(-size.width * 0.065, radius + size.height * 0.06, size.width * 0.13, size.height * 0.32),
-        Radius.circular(size.width * 0.065),
-      ),
-      handlePaint,
-    );
-    canvas.restore();
-
-    // Frame Paint (Outer border of the lens)
-    final framePaint = Paint()
-      ..color = const Color(0xFF137547) // Darker purple frame
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * 0.07;
-
-    // Draw outer frame
-    canvas.drawCircle(center, radius, framePaint);
-
-    // Lens Paint (Cyan-blue gradient)
-    final lensPaint = Paint()
-      ..shader = const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color(0xFF5BBA6F), // Bright cyan
-          Color(0xFF2A9134), // Vibrant blue
-        ],
-      ).createShader(Rect.fromCircle(center: center, radius: radius))
-      ..style = PaintingStyle.fill;
-
-    // Draw lens fill (slightly smaller than radius so frame doesn't get overlapped)
-    canvas.drawCircle(center, radius - (size.width * 0.03), lensPaint);
-
-    // Highlight (White crescent on the top-left)
-    final highlightPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.55)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * 0.045
-      ..strokeCap = StrokeCap.round;
-
-    final highlightPath = Path()
-      ..addArc(
-        Rect.fromCircle(center: center, radius: radius * 0.62),
-        3.14159 + 0.3, // start angle
-        1.1, // sweep angle
-      );
-
-    canvas.drawPath(highlightPath, highlightPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-

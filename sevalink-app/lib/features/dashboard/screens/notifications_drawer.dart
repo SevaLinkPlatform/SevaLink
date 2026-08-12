@@ -1,38 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../providers/notification_provider.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import '../../../core/themes/app_theme.dart';
+import '../../../data/models/notification_model.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/chat_provider.dart';
-import '../../../data/models/notification_model.dart';
-import '../../../core/themes/app_theme.dart';
+import '../../../providers/notification_provider.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 
 class NotificationsDrawer extends ConsumerWidget {
   const NotificationsDrawer({super.key});
 
-  void _handleNotificationTap(BuildContext context, WidgetRef ref, NotificationModel notif) {
-    // 1. Mark as read on the backend & local state
+  void _handleNotificationTap(
+    BuildContext context,
+    WidgetRef ref,
+    NotificationModel notif,
+  ) {
     ref.read(notificationProvider.notifier).markAsRead(notif.id);
-    
-    // 2. Close drawer
     Navigator.pop(context);
 
-    // 3. Determine navigation route
     final isClient = ref.read(authProvider).user?.role == 'CLIENT';
     final titleLower = notif.title.toLowerCase();
 
     if (titleLower.contains('message') || titleLower.contains('msg')) {
-      // Chat message notification
-      final String partnerName = notif.title.replaceFirst(RegExp(r'New Message from ', caseSensitive: false), '').trim();
-      
-      // Let's read the conversations list to try to find partner ID
+      final String partnerName = notif.title
+          .replaceFirst(RegExp(r'New Message from ', caseSensitive: false), '')
+          .trim();
+
       final conversationsAsync = ref.read(conversationsProvider);
       int? partnerId;
       if (conversationsAsync is AsyncData) {
         final conversations = conversationsAsync.value;
         if (conversations != null) {
           for (final conv in conversations) {
-            if (conv.partnerName.trim().toLowerCase() == partnerName.toLowerCase()) {
+            if (conv.partnerName.trim().toLowerCase() ==
+                partnerName.toLowerCase()) {
               partnerId = conv.partnerId;
               break;
             }
@@ -57,18 +60,17 @@ class NotificationsDrawer extends ConsumerWidget {
       final jobId = notif.relatedJobId!;
       if (isClient) {
         if (titleLower.contains('quote') && titleLower.contains('received')) {
-          // Quote received -> quotes section
-          context.push('/client/jobs/$jobId/quotes', extra: <String, dynamic>{});
+          context.push(
+            '/client/jobs/$jobId/quotes',
+            extra: <String, dynamic>{},
+          );
         } else {
-          // Job milestone -> job timeline
           context.push('/client/jobs/$jobId/timeline');
         }
       } else {
-        // Worker navigates to job timeline
         context.push('/worker/jobs/$jobId/timeline');
       }
     } else {
-      // Fallback: navigate to home
       if (isClient) {
         context.go('/client/home');
       } else {
@@ -79,99 +81,124 @@ class NotificationsDrawer extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.sevaColors;
+    final c = context.sevaColors;
     final notificationState = ref.watch(notificationProvider);
     final notifications = notificationState.notifications;
 
     return Drawer(
-      backgroundColor: colors.cardBg,
+      backgroundColor: c.cardBg,
       surfaceTintColor: Colors.transparent,
       child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+              padding: const EdgeInsets.fromLTRB(20, 14, 12, 10),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Notifications',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: colors.textPrimary,
-                    ),
+                  Row(
+                    children: [
+                      Text(
+                        'Notifications',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      if (notificationState.unreadCount > 0) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.accentSoft,
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusTag,
+                            ),
+                          ),
+                          child: Text(
+                            '${notificationState.unreadCount}',
+                            style: TextStyle(
+                              color: c.accent,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (notifications.isNotEmpty) ...[
                         IconButton(
-                          icon: Icon(Icons.done_all, color: colors.textSecondary, size: 22),
+                          icon: Icon(
+                            Icons.done_all,
+                            color: c.textSecondary,
+                            size: 20,
+                          ),
                           tooltip: 'Mark all as read',
                           onPressed: () {
-                            ref.read(notificationProvider.notifier).markAllAsRead();
+                            ref
+                                .read(notificationProvider.notifier)
+                                .markAllAsRead();
                           },
                         ),
                         IconButton(
-                          icon: Icon(Icons.delete_sweep_outlined, color: colors.textSecondary, size: 22),
+                          icon: Icon(
+                            LucideIcons.trash2,
+                            color: c.textSecondary,
+                            size: 18,
+                          ),
                           tooltip: 'Clear all',
                           onPressed: () {
                             ref.read(notificationProvider.notifier).clearAll();
                           },
                         ),
                       ],
-                      if (notificationState.unreadCount > 0)
-                        Container(
-                          margin: const EdgeInsets.only(left: 6),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.redAccent,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '${notificationState.unreadCount}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ],
               ),
             ),
-            Divider(height: 1, color: colors.divider),
+            Divider(height: 1, color: c.divider),
             Expanded(
               child: notificationState.isLoading && notifications.isEmpty
-                  ? const Center(child: CircularProgressIndicator())
+                  ? Center(
+                      child: CircularProgressIndicator(color: c.accent),
+                    )
                   : notifications.isEmpty
-                      ? Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.notifications_none_rounded,
-                                  size: 52, color: Colors.grey.shade300),
-                              const SizedBox(height: 12),
-                              const Text('No notifications yet',
-                                  style: TextStyle(color: Colors.grey, fontSize: 15)),
-                            ],
-                          ),
+                      ? const SevaEmptyState(
+                          icon: LucideIcons.bell,
+                          title: 'No notifications yet',
+                          message: 'Updates on your jobs and messages appear here.',
                         )
                       : ListView.builder(
                           itemCount: notifications.length,
                           itemBuilder: (context, index) {
                             final notif = notifications[index];
                             return InkWell(
-                              onTap: () => _handleNotificationTap(context, ref, notif),
+                              onTap: () =>
+                                  _handleNotificationTap(context, ref, notif),
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 14,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: notif.isRead ? Colors.transparent : const Color(0xFF0F9B8E).withValues(alpha: 0.05),
-                                  border: Border(bottom: BorderSide(color: colors.divider)),
+                                  color: notif.isRead
+                                      ? Colors.transparent
+                                      : c.accentSoft.withValues(alpha: 0.6),
+                                  border: Border(
+                                    bottom: BorderSide(color: c.divider),
+                                  ),
                                 ),
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,26 +206,37 @@ class NotificationsDrawer extends ConsumerWidget {
                                     Container(
                                       padding: const EdgeInsets.all(8),
                                       decoration: BoxDecoration(
-                                        color: notif.isRead ? Colors.grey.shade100 : const Color(0xFF0F9B8E).withValues(alpha: 0.1),
+                                        color: notif.isRead
+                                            ? c.cardBg2
+                                            : c.accentSoft,
                                         shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: c.border,
+                                          width: 1,
+                                        ),
                                       ),
                                       child: Icon(
-                                        Icons.notifications_active,
-                                        color: notif.isRead ? Colors.grey.shade400 : const Color(0xFF0F9B8E),
-                                        size: 20,
+                                        LucideIcons.bell,
+                                        color: notif.isRead
+                                            ? c.textMuted
+                                            : c.accent,
+                                        size: 16,
                                       ),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             notif.title,
                                             style: TextStyle(
-                                              fontWeight: notif.isRead ? FontWeight.normal : FontWeight.bold,
-                                              fontSize: 15,
-                                              color: colors.textPrimary,
+                                              fontWeight: notif.isRead
+                                                  ? FontWeight.w500
+                                                  : FontWeight.w600,
+                                              fontSize: 14,
+                                              color: c.textPrimary,
                                             ),
                                           ),
                                           const SizedBox(height: 4),
@@ -206,9 +244,9 @@ class NotificationsDrawer extends ConsumerWidget {
                                             notif.message,
                                             style: TextStyle(
                                               fontSize: 13,
-                                              color: colors.textSecondary,
-                                              height: 1.3,
-                                              fontWeight: notif.isRead ? FontWeight.normal : FontWeight.w500,
+                                              color: c.textSecondary,
+                                              height: 1.35,
+                                              fontWeight: FontWeight.w400,
                                             ),
                                           ),
                                         ],

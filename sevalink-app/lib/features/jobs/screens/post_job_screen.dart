@@ -1,12 +1,15 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
-import 'dart:io';
-import '../../../providers/client_jobs_provider.dart';
-import '../../../providers/auth_provider.dart';
-import 'job_location_picker_screen.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import '../../../core/themes/app_theme.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/client_jobs_provider.dart';
+import '../../../shared/widgets/seva_widgets.dart';
+import 'job_location_picker_screen.dart';
 
 class PostJobScreen extends ConsumerStatefulWidget {
   const PostJobScreen({super.key});
@@ -54,7 +57,6 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
     final picked = await picker.pickMultiImage(imageQuality: 80);
     if (picked.isNotEmpty && mounted) {
       setState(() {
-        // Limit to 5 photos
         _selectedPhotos.addAll(picked);
         if (_selectedPhotos.length > 5) {
           _selectedPhotos.removeRange(5, _selectedPhotos.length);
@@ -77,7 +79,8 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
     try {
       final repository = ref.read(clientJobsRepositoryProvider);
       final user = ref.read(authProvider).user;
-      final categoryId = _categories.firstWhere((c) => c['name'] == _selectedCategory)['id'];
+      final categoryId =
+          _categories.firstWhere((c) => c['name'] == _selectedCategory)['id'];
 
       final jobData = {
         'title': _titleController.text.trim(),
@@ -94,26 +97,27 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
       };
 
       await repository.createJob(jobData);
-      
-      // Invalidate the jobs list to show the new job
+
       ref.invalidate(clientJobsProvider);
       ref.invalidate(clientJobStatsProvider);
 
       if (mounted) {
+        final c = context.sevaColors;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Job posted successfully!'),
-            backgroundColor: Colors.green.shade600,
+            content: const Text('Job posted'),
+            backgroundColor: c.positive,
           ),
         );
         context.pop();
       }
     } catch (e) {
       if (mounted) {
+        final c = context.sevaColors;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error posting job: $e'),
-            backgroundColor: Colors.red.shade600,
+            backgroundColor: c.danger,
           ),
         );
       }
@@ -145,23 +149,14 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF1F2937), size: 20),
-          onPressed: () => context.pop(),
-        ),
-        title: const Text(
-          'Post a Job',
-          style: TextStyle(
-            color: Color(0xFF111827),
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
+      backgroundColor: c.bodyBg,
+      appBar: SevaAppBar(
+        title: 'Post a job',
+        showBack: true,
+        onBack: () => context.pop(),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -172,38 +167,23 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildSectionContainer(
-                  title: 'Service Category *',
+                  c: c,
+                  title: 'Service category *',
                   child: DropdownButtonFormField<String>(
                     initialValue: _selectedCategory,
-                    dropdownColor: Colors.white,
-                    style: const TextStyle(color: Color(0xFF1F2937), fontSize: 16),
-                    hint: const Text(
+                    dropdownColor: c.cardBg,
+                    style: TextStyle(color: c.textPrimary, fontSize: 15),
+                    hint: Text(
                       'Select a category',
-                      style: TextStyle(color: Color(0xFF6B7280), fontSize: 16),
+                      style: TextStyle(color: c.textMuted, fontSize: 15),
                     ),
-                    decoration: InputDecoration(
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF2A9134), width: 1.0),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF2A9134), width: 1.0),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFF2A9134), width: 2.0),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                      filled: true,
-                      fillColor: Colors.white,
-                    ),
-                    items: _categories.map((c) {
+                    decoration: _buildInputDecoration(c, ''),
+                    items: _categories.map((cat) {
                       return DropdownMenuItem<String>(
-                        value: c['name'],
+                        value: cat['name'],
                         child: Text(
-                          c['name'],
-                          style: const TextStyle(color: Color(0xFF1F2937), fontSize: 16),
+                          cat['name'],
+                          style: TextStyle(color: c.textPrimary, fontSize: 15),
                         ),
                       );
                     }).toList(),
@@ -211,77 +191,98 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
                     validator: (val) => val == null ? 'Required' : null,
                   ),
                 ),
-                const SizedBox(height: 16),
-
+                const SizedBox(height: 14),
                 _buildSectionContainer(
-                  title: 'Job Title *',
+                  c: c,
+                  title: 'Job title *',
                   child: TextFormField(
                     controller: _titleController,
-                    style: const TextStyle(color: Color(0xFF1F2937), fontSize: 16),
-                    decoration: _buildInputDecoration('e.g., Fix kitchen electrical wiring'),
-                    validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                    style: TextStyle(color: c.textPrimary, fontSize: 15),
+                    decoration: _buildInputDecoration(
+                      c,
+                      'e.g., Fix kitchen electrical wiring',
+                    ),
+                    validator: (val) =>
+                        val == null || val.isEmpty ? 'Required' : null,
                   ),
                 ),
-                const SizedBox(height: 16),
-
+                const SizedBox(height: 14),
                 _buildSectionContainer(
+                  c: c,
                   title: 'Description *',
                   child: TextFormField(
                     controller: _descriptionController,
                     maxLines: 4,
-                    style: const TextStyle(color: Color(0xFF1F2937), fontSize: 16),
-                    decoration: _buildInputDecoration('Describe the work you need done in detail...'),
-                    validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                    style: TextStyle(color: c.textPrimary, fontSize: 15),
+                    decoration: _buildInputDecoration(
+                      c,
+                      'Describe the work you need done in detail...',
+                    ),
+                    validator: (val) =>
+                        val == null || val.isEmpty ? 'Required' : null,
                   ),
                 ),
-                const SizedBox(height: 16),
-
+                const SizedBox(height: 14),
                 _buildSectionContainer(
+                  c: c,
                   title: 'Location *',
                   child: TextFormField(
                     controller: _locationController,
                     readOnly: true,
                     onTap: _selectLocation,
-                    style: const TextStyle(color: Color(0xFF1F2937), fontSize: 16),
-                    decoration: _buildInputDecoration('Tap to select location', prefixIcon: Icons.location_on_outlined),
-                    validator: (val) => val == null || val.isEmpty ? 'Required' : null,
+                    style: TextStyle(color: c.textPrimary, fontSize: 15),
+                    decoration: _buildInputDecoration(
+                      c,
+                      'Tap to select location',
+                      prefixIcon: LucideIcons.mapPin,
+                    ),
+                    validator: (val) =>
+                        val == null || val.isEmpty ? 'Required' : null,
                   ),
                 ),
-                const SizedBox(height: 16),
-
+                const SizedBox(height: 14),
                 _buildSectionContainer(
-                  title: 'Budget Range',
+                  c: c,
+                  title: 'Budget range',
                   child: Row(
                     children: [
                       Expanded(
                         child: TextFormField(
                           controller: _budgetMinController,
                           keyboardType: TextInputType.number,
-                          style: const TextStyle(color: Color(0xFF1F2937), fontSize: 16),
-                          decoration: _buildInputDecoration('Min', prefixText: 'Rs. '),
+                          style: TextStyle(color: c.textPrimary, fontSize: 15),
+                          decoration: _buildInputDecoration(
+                            c,
+                            'Min',
+                            prefixText: 'Rs. ',
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: TextFormField(
                           controller: _budgetMaxController,
                           keyboardType: TextInputType.number,
-                          style: const TextStyle(color: Color(0xFF1F2937), fontSize: 16),
-                          decoration: _buildInputDecoration('Max', prefixText: 'Rs. '),
+                          style: TextStyle(color: c.textPrimary, fontSize: 15),
+                          decoration: _buildInputDecoration(
+                            c,
+                            'Max',
+                            prefixText: 'Rs. ',
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-
+                const SizedBox(height: 14),
                 _buildSectionContainer(
-                  title: 'Add Photos (Optional)',
+                  c: c,
+                  title: 'Add photos (optional)',
                   child: Column(
                     children: [
                       if (_selectedPhotos.isNotEmpty) ...[
                         SizedBox(
-                          height: 100,
+                          height: 96,
                           child: ListView.builder(
                             scrollDirection: Axis.horizontal,
                             itemCount: _selectedPhotos.length,
@@ -289,11 +290,16 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
                               children: [
                                 Container(
                                   margin: const EdgeInsets.only(right: 10),
-                                  width: 100,
+                                  width: 96,
                                   decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(
+                                      AppTheme.radiusControl,
+                                    ),
+                                    border: Border.all(color: c.border),
                                     image: DecorationImage(
-                                      image: FileImage(File(_selectedPhotos[i].path)),
+                                      image: FileImage(
+                                        File(_selectedPhotos[i].path),
+                                      ),
                                       fit: BoxFit.cover,
                                     ),
                                   ),
@@ -302,13 +308,20 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
                                   top: 4,
                                   right: 14,
                                   child: GestureDetector(
-                                    onTap: () => setState(() => _selectedPhotos.removeAt(i)),
+                                    onTap: () => setState(
+                                      () => _selectedPhotos.removeAt(i),
+                                    ),
                                     child: Container(
+                                      padding: const EdgeInsets.all(2),
                                       decoration: const BoxDecoration(
                                         color: Colors.black54,
                                         shape: BoxShape.circle,
                                       ),
-                                      child: const Icon(Icons.close, color: Colors.white, size: 16),
+                                      child: const Icon(
+                                        LucideIcons.x,
+                                        color: Colors.white,
+                                        size: 14,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -322,21 +335,22 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
                         onTap: _selectedPhotos.length < 5 ? _pickPhotos : null,
                         child: Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 20),
+                          padding: const EdgeInsets.symmetric(vertical: 18),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF3F4F6),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: _selectedPhotos.length < 5 ? Colors.grey.shade400 : Colors.grey.shade200,
-                              style: BorderStyle.solid,
+                            color: c.cardBg2,
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusControl,
                             ),
+                            border: Border.all(color: c.border),
                           ),
                           child: Column(
                             children: [
                               Icon(
-                                Icons.add_photo_alternate_outlined,
-                                size: 36,
-                                color: _selectedPhotos.length < 5 ? Colors.grey.shade500 : Colors.grey.shade300,
+                                LucideIcons.image,
+                                size: 28,
+                                color: _selectedPhotos.length < 5
+                                    ? c.textSecondary
+                                    : c.textMuted,
                               ),
                               const SizedBox(height: 8),
                               Text(
@@ -346,7 +360,10 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
                                         ? 'Maximum 5 photos'
                                         : 'Add more photos (${_selectedPhotos.length}/5)',
                                 style: TextStyle(
-                                  color: _selectedPhotos.length < 5 ? Colors.grey.shade600 : Colors.grey.shade400,
+                                  color: _selectedPhotos.length < 5
+                                      ? c.textSecondary
+                                      : c.textMuted,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -357,32 +374,11 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
                     ],
                   ),
                 ),
-                
-                const SizedBox(height: 32),
-                
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: ElevatedButton(
-                    onPressed: _isLoading ? null : _submitJob,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF054A29),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: _isLoading 
-                        ? const CircularProgressIndicator(color: Colors.white)
-                        : const Text(
-                            'Post Job',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                  ),
+                const SizedBox(height: 24),
+                SevaButton(
+                  label: 'Post job',
+                  loading: _isLoading,
+                  onPressed: _isLoading ? null : _submitJob,
                 ),
                 const SizedBox(height: 20),
               ],
@@ -393,64 +389,67 @@ class _PostJobScreenState extends ConsumerState<PostJobScreen> {
     );
   }
 
-  Widget _buildSectionContainer({required String title, required Widget child}) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+  Widget _buildSectionContainer({
+    required SevaLinkColors c,
+    required String title,
+    required Widget child,
+  }) {
+    return SevaCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(
-              fontSize: 14,
+            style: TextStyle(
+              fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Color(0xFF374151),
+              color: c.textSecondary,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           child,
         ],
       ),
     );
   }
 
-  InputDecoration _buildInputDecoration(String hint, {IconData? prefixIcon, String? prefixText}) {
+  InputDecoration _buildInputDecoration(
+    SevaLinkColors c,
+    String hint, {
+    IconData? prefixIcon,
+    String? prefixText,
+  }) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(color: Colors.grey.shade600, fontSize: 14),
-      prefixIcon: prefixIcon != null ? Icon(prefixIcon, color: Colors.grey.shade600, size: 20) : null,
+      hintStyle: TextStyle(color: c.textMuted, fontSize: 14),
+      prefixIcon: prefixIcon != null
+          ? Icon(prefixIcon, color: c.textMuted, size: 18)
+          : null,
       prefixText: prefixText,
-      prefixStyle: const TextStyle(color: Color(0xFF1F2937), fontSize: 16, fontWeight: FontWeight.w500),
+      prefixStyle: TextStyle(
+        color: c.textPrimary,
+        fontSize: 15,
+        fontWeight: FontWeight.w500,
+      ),
       filled: true,
-      fillColor: const Color(0xFFF9FAFB),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      fillColor: c.inputFill,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF2A9134), width: 1.0),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        borderSide: BorderSide(color: c.border, width: 1.0),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF2A9134), width: 1.0),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        borderSide: BorderSide(color: c.border, width: 1.0),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF2A9134), width: 2.0),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        borderSide: BorderSide(color: c.accent, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Colors.red, width: 1.5),
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        borderSide: BorderSide(color: c.danger, width: 1.2),
       ),
     );
   }

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../../../providers/quotation_provider.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import '../../../core/themes/app_theme.dart';
 import '../../../data/models/quotation_model.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/client_jobs_provider.dart';
+import '../../../providers/quotation_provider.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 
 class QuotesReceivedScreen extends ConsumerWidget {
   final int jobId;
@@ -17,88 +20,70 @@ class QuotesReceivedScreen extends ConsumerWidget {
   });
 
   String _timeAgo(String? dateStr) {
-    if (dateStr == null || dateStr.isEmpty) return '2 hours ago';
+    if (dateStr == null || dateStr.isEmpty) return '';
     try {
       final date = DateTime.parse(dateStr);
       final diff = DateTime.now().difference(date);
-      if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
-      if (diff.inHours < 24) return '${diff.inHours} hours ago';
-      if (diff.inDays < 7) return '${diff.inDays} days ago';
-      return '${(diff.inDays / 7).floor()} weeks ago';
-    } catch (e) {
-      return '2 hours ago';
+      if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+      if (diff.inHours < 24) return '${diff.inHours}h ago';
+      if (diff.inDays < 7) return '${diff.inDays}d ago';
+      return '${(diff.inDays / 7).floor()}w ago';
+    } catch (_) {
+      return '';
     }
   }
 
   String _formatBudget(dynamic amount) {
     if (amount == null) return '0';
-    final num = amount is double ? amount.toInt() : amount as int;
-    if (num >= 1000) {
-      return '${(num / 1000).toStringAsFixed(num % 1000 == 0 ? 0 : 1)}K'.replaceAll('.0K', ',000');
+    final numVal = amount is double ? amount.toInt() : (amount as num).toInt();
+    if (numVal >= 1000) {
+      return '${(numVal / 1000).toStringAsFixed(numVal % 1000 == 0 ? 0 : 1)}K'
+          .replaceAll('.0K', ',000');
     }
-    return num.toString();
+    return numVal.toString();
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.sevaColors;
     final quotesAsync = ref.watch(jobQuotationsProvider(jobId));
 
     Map<String, dynamic> resolvedDetails = jobDetails;
     if (resolvedDetails.isEmpty) {
       final user = ref.watch(authProvider).user;
       if (user != null) {
-        final clientJobsAsync = ref.watch(clientJobsProvider(ClientJobsParams(clientId: user.id, status: 'ALL')));
+        final clientJobsAsync = ref.watch(
+          clientJobsProvider(ClientJobsParams(clientId: user.id, status: 'ALL')),
+        );
         resolvedDetails = clientJobsAsync.when(
           data: (jobs) => jobs.firstWhere(
             (job) => job['id'] == jobId,
             orElse: () => jobDetails,
           ),
           loading: () => jobDetails,
-          error: (err, stack) => jobDetails,
+          error: (_, _) => jobDetails,
         );
       }
     }
 
+    final subtitle = quotesAsync.whenOrNull(
+      data: (quotes) {
+        final activeCount =
+            quotes.where((q) => q.status != 'REJECTED').length;
+        return '$activeCount quote${activeCount == 1 ? '' : 's'} for your job';
+      },
+    );
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FA),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF1F2937), size: 20),
-          onPressed: () => context.pop(),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Quotes Received',
-              style: TextStyle(
-                color: Color(0xFF1F2937),
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            quotesAsync.when(
-              data: (quotes) {
-                final activeCount = quotes.where((q) => q.status != 'REJECTED').length;
-                return Text(
-                  '$activeCount quotes for your job',
-                  style: TextStyle(
-                    color: Colors.grey.shade600,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                  ),
-                );
-              },
-              loading: () => const SizedBox(),
-              error: (error, stack) => const SizedBox(),
-            ),
-          ],
-        ),
+      backgroundColor: c.bodyBg,
+      appBar: SevaAppBar(
+        title: 'Quotes received',
+        subtitle: subtitle,
+        showBack: true,
+        onBack: () => context.pop(),
       ),
       body: RefreshIndicator(
-        color: const Color(0xFF2A9134),
+        color: c.accent,
         onRefresh: () async {
           ref.invalidate(jobQuotationsProvider(jobId));
         },
@@ -106,46 +91,52 @@ class QuotesReceivedScreen extends ConsumerWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
-              child: _buildJobHeader(resolvedDetails),
+              child: _buildJobHeader(c, resolvedDetails),
             ),
             quotesAsync.when(
               data: (quotes) {
-                final activeQuotes = quotes.where((q) => q.status != 'REJECTED').toList();
+                final activeQuotes =
+                    quotes.where((q) => q.status != 'REJECTED').toList();
                 if (activeQuotes.isEmpty) {
-                  return SliverToBoxAdapter(
+                  return const SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 60),
-                      child: Center(
-                        child: Column(
-                          children: [
-                            Icon(Icons.inbox_outlined, size: 64, color: Colors.grey.shade300),
-                            const SizedBox(height: 16),
-                            Text('No quotes received yet', style: TextStyle(color: Colors.grey.shade500, fontSize: 16)),
-                          ],
-                        ),
+                      padding: EdgeInsets.only(top: 32),
+                      child: SevaEmptyState(
+                        icon: LucideIcons.inbox,
+                        title: 'No quotes received yet',
+                        message:
+                            'Workers nearby will send quotes once they review your job.',
                       ),
                     ),
                   );
                 }
                 return SliverList(
                   delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      return _buildQuoteCard(context, activeQuotes[index]);
-                    },
+                    (context, index) =>
+                        _buildQuoteCard(context, c, activeQuotes[index]),
                     childCount: activeQuotes.length,
                   ),
                 );
               },
-              loading: () => const SliverToBoxAdapter(
+              loading: () => SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.only(top: 60),
-                  child: Center(child: CircularProgressIndicator(color: Color(0xFF2A9134))),
+                  padding: const EdgeInsets.only(top: 60),
+                  child: Center(
+                    child: CircularProgressIndicator(color: c.accent),
+                  ),
                 ),
               ),
               error: (e, _) => SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 60),
-                  child: Center(child: Text('Error: $e')),
+                  padding: const EdgeInsets.only(top: 32),
+                  child: SevaEmptyState(
+                    icon: LucideIcons.alertTriangle,
+                    title: 'Could not load quotes',
+                    message: e.toString(),
+                    actionLabel: 'Retry',
+                    onAction: () =>
+                        ref.invalidate(jobQuotationsProvider(jobId)),
+                  ),
                 ),
               ),
             ),
@@ -155,312 +146,252 @@ class QuotesReceivedScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildJobHeader(Map<String, dynamic> details) {
-    final title = details['title'] ?? 'Electrical Wiring for New Kitchen';
-    final description = details['description'] ?? 'Need complete electrical wiring for newly renovated kitchen...';
+  Widget _buildJobHeader(SevaLinkColors c, Map<String, dynamic> details) {
+    final title = details['title']?.toString();
+    final description = details['description']?.toString();
     final budgetMin = details['budgetMin'];
     final budgetMax = details['budgetMax'];
     final createdAt = details['createdAt']?.toString();
+    final timeAgo = _timeAgo(createdAt);
+    final hasBudget = budgetMin != null || budgetMax != null;
 
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F635C), // Dark green background
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              height: 1.3,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.9),
-              fontSize: 14,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Icon(Icons.access_time, color: Colors.white.withValues(alpha: 0.8), size: 16),
-              const SizedBox(width: 6),
-              Text(
-                'Posted ${_timeAgo(createdAt)}',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.9),
-                  fontSize: 13,
-                ),
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: SevaCard(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              (title != null && title.isNotEmpty) ? title : 'Job #$jobId',
+              style: TextStyle(
+                color: c.textPrimary,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                height: 1.3,
               ),
-              const Spacer(),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    'Budget: Rs.${_formatBudget(budgetMin ?? 8000)} - ${_formatBudget(budgetMax ?? 12000)}',
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+            ),
+            if (description != null && description.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: c.textSecondary,
+                  fontSize: 13,
+                  height: 1.45,
                 ),
               ),
             ],
-          ),
-        ],
+            if (timeAgo.isNotEmpty || hasBudget) ...[
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  if (timeAgo.isNotEmpty) ...[
+                    Icon(LucideIcons.clock, color: c.textMuted, size: 14),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Posted $timeAgo',
+                      style: TextStyle(
+                        color: c.textMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  if (hasBudget)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.accentSoft,
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.radiusTag,
+                        ),
+                      ),
+                      child: Text(
+                        'Rs. ${_formatBudget(budgetMin ?? 0)} - ${_formatBudget(budgetMax ?? budgetMin ?? 0)}',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: c.accent,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildQuoteCard(BuildContext context, Quotation quote) {
-    // Format price
+  Widget _buildQuoteCard(
+    BuildContext context,
+    SevaLinkColors c,
+    Quotation quote,
+  ) {
     final formatter = RegExp(r'\B(?=(\d{3})+(?!\d))');
-    final formattedPrice = quote.proposedPrice.toInt().toString().replaceAllMapped(formatter, (m) => ',');
+    final formattedPrice = quote.proposedPrice
+        .toInt()
+        .toString()
+        .replaceAllMapped(formatter, (m) => ',');
 
-    return Container(
-      margin: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header: Avatar, Name, Rating, Price
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: quote.workerAvatar.isNotEmpty
-                    ? Image.network(
-                        quote.workerAvatar,
-                        width: 60,
-                        height: 60,
-                        fit: BoxFit.cover,
-                      )
-                    : Container(
-                        width: 60,
-                        height: 60,
-                        color: Colors.grey.shade200,
-                        child: Icon(Icons.person, color: Colors.grey.shade400, size: 30),
-                      ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      quote.workerName.replaceAll(' ', '\n'),
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1F2937),
-                        height: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        const Icon(Icons.star, color: Color(0xFF5BBA6F), size: 16),
-                        const SizedBox(width: 4),
-                        Text(
-                          quote.workerRating.toStringAsFixed(1),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1F2937),
-                          ),
+    return Padding(
+      padding: const EdgeInsets.only(left: 16, right: 16, bottom: 14),
+      child: SevaCard(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SevaAvatar(
+                  imageUrl: quote.workerAvatar,
+                  name: quote.workerName,
+                  radius: 26,
+                  verified: true,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        quote.workerName,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                          height: 1.25,
                         ),
-                        Text(
-                          ' (${quote.workerReviewCount})',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.grey.shade500,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE8F8EE),
-                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                      const SizedBox(height: 4),
+                      Row(
                         children: [
-                          const Icon(Icons.verified, color: Color(0xFF2A9134), size: 14),
+                          Icon(LucideIcons.star, color: c.warning, size: 14),
                           const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              'Seva Verified',
-                              overflow: TextOverflow.ellipsis,
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: const Color(0xFF2A9134),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          Text(
+                            quote.workerRating.toStringAsFixed(1),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: c.textPrimary,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          ),
+                          Text(
+                            ' (${quote.workerReviewCount})',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: c.textMuted,
                             ),
                           ),
                         ],
                       ),
+                      const SizedBox(height: 6),
+                      const SevaStatusBadge(
+                        label: 'Seva verified',
+                        tone: SevaStatusTone.positive,
+                        icon: LucideIcons.shieldCheck,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'Rs. $formattedPrice',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: c.accent,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                    Text(
+                      'Total',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: c.textMuted,
+                      ),
                     ),
                   ],
                 ),
-              ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    'Rs. $formattedPrice',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF054A29), // Teal color
-                    ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Icon(LucideIcons.clock, color: c.textMuted, size: 15),
+                const SizedBox(width: 6),
+                Text(
+                  'Estimated time: ${quote.eta}',
+                  style: TextStyle(
+                    color: c.textSecondary,
+                    fontSize: 13,
                   ),
-                  Text(
-                    'Total',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade500,
-                    ),
-                  ),
-                ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: c.cardBg2,
+                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
               ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          
-          // Time
-          Row(
-            children: [
-              Icon(Icons.access_time, color: Colors.grey.shade500, size: 16),
-              const SizedBox(width: 6),
-              Text(
-                'Estimated time: ${quote.eta}',
+              child: Text(
+                quote.message,
                 style: TextStyle(
-                  color: Colors.grey.shade600,
-                  fontSize: 14,
+                  color: c.textSecondary,
+                  fontSize: 13,
+                  height: 1.45,
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          
-          // Message Box
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF9FAFB),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              quote.message,
-              style: const TextStyle(
-                color: Color(0xFF4B5563),
-                fontSize: 14,
-                height: 1.5,
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          
-          // Action Buttons
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () {
-                    // Navigate to chat
-                    context.push('/client/chat/${quote.workerUserId}', extra: {'name': quote.workerName});
-                  },
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    side: BorderSide(color: Colors.grey.shade300),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.chat_bubble_outline, color: Color(0xFF1F2937), size: 18),
-                      SizedBox(width: 8),
-                      Text(
-                        'Message',
-                        style: TextStyle(
-                          color: Color(0xFF1F2937),
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: SevaButton(
+                    label: 'Message',
+                    icon: LucideIcons.messageSquare,
+                    variant: SevaButtonVariant.secondary,
+                    height: 44,
+                    onPressed: () {
+                      context.push(
+                        '/client/chat/${quote.workerUserId}',
+                        extra: {'name': quote.workerName},
+                      );
+                    },
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () {
-                    // Navigate to Quote Details
-                    context.push('/client/quote-details', extra: quote);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2A9134),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.remove_red_eye_outlined, color: Colors.white, size: 18),
-                      SizedBox(width: 8),
-                      Text(
-                        'View Details',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SevaButton(
+                    label: 'View details',
+                    icon: LucideIcons.eye,
+                    height: 44,
+                    onPressed: () {
+                      context.push('/client/quote-details', extra: quote);
+                    },
                   ),
                 ),
-              ),
-            ],
-          ),
-        ],
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

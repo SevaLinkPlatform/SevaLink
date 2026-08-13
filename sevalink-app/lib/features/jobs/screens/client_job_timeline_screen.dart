@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/themes/app_theme.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/client_jobs_provider.dart';
-import '../../../core/themes/app_theme.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 import 'rate_worker_screen.dart';
 
 class ClientJobTimelineScreen extends ConsumerStatefulWidget {
@@ -14,10 +16,12 @@ class ClientJobTimelineScreen extends ConsumerStatefulWidget {
   const ClientJobTimelineScreen({super.key, required this.jobId});
 
   @override
-  ConsumerState<ClientJobTimelineScreen> createState() => _ClientJobTimelineScreenState();
+  ConsumerState<ClientJobTimelineScreen> createState() =>
+      _ClientJobTimelineScreenState();
 }
 
-class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScreen> {
+class _ClientJobTimelineScreenState
+    extends ConsumerState<ClientJobTimelineScreen> {
   bool _isLoading = true;
   String? _error;
   Map<String, dynamic>? _jobDetails;
@@ -41,6 +45,7 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
   @override
   void dispose() {
     _stopPolling();
+    _mapController?.dispose();
     super.dispose();
   }
 
@@ -57,22 +62,19 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
   }
 
   Future<void> _makeCall(String phoneNumber) async {
-    final Uri launchUri = Uri(
-      scheme: 'tel',
-      path: phoneNumber,
-    );
+    final Uri launchUri = Uri(scheme: 'tel', path: phoneNumber);
     try {
       await launchUrl(launchUri, mode: LaunchMode.externalApplication);
     } catch (e) {
       debugPrint('Failed to launch dialer: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Could not open dialer for $phoneNumber'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+      if (!mounted) return;
+      final c = context.sevaColors;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not open dialer for $phoneNumber'),
+          backgroundColor: c.danger,
+        ),
+      );
     }
   }
 
@@ -92,7 +94,8 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
     _isFetchingRoute = true;
     try {
       final dio = ref.read(dioClientProvider).dio;
-      final url = 'https://router.project-osrm.org/route/v1/driving/$workerLng,$workerLat;$jobLng,$jobLat?overview=full&geometries=geojson';
+      final url =
+          'https://router.project-osrm.org/route/v1/driving/$workerLng,$workerLat;$jobLng,$jobLat?overview=full&geometries=geojson';
       final response = await dio.get(url);
       if (response.statusCode == 200 && response.data != null) {
         final routes = response.data['routes'] as List<dynamic>?;
@@ -106,11 +109,10 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
                 final double lat = (coord[1] as num).toDouble();
                 return LatLng(lat, lng);
               }).toList();
-              if (mounted) {
-                setState(() {
-                  _routePoints = points;
-                });
-              }
+              if (!mounted) return;
+              setState(() {
+                _routePoints = points;
+              });
               _isFetchingRoute = false;
               return;
             }
@@ -121,8 +123,8 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
       debugPrint('Failed to fetch road route from OSRM: $e');
     }
     _isFetchingRoute = false;
-    // Fallback to straight line
-    if (mounted && _routePoints.isEmpty) {
+    if (!mounted) return;
+    if (_routePoints.isEmpty) {
       setState(() {
         _routePoints = [LatLng(workerLat, workerLng), LatLng(jobLat, jobLng)];
       });
@@ -139,75 +141,88 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
     try {
       final dio = ref.read(dioClientProvider).dio;
       final user = ref.read(authProvider).user;
-      
-      // 1. Fetch job details
+
       final jobResponse = await dio.get('/jobs/detail/${widget.jobId}');
       final newJobDetails = jobResponse.data;
 
-      // 2. Fetch timeline
-      final timelineResponse = await dio.get('/jobs/detail/${widget.jobId}/timeline');
+      final timelineResponse =
+          await dio.get('/jobs/detail/${widget.jobId}/timeline');
       final newTimeline = timelineResponse.data;
 
-      // 3. If ASSIGNED (or later), get assigned worker
       final status = newJobDetails?['status'] ?? 'OPEN';
       Map<String, dynamic>? newAssignedWorker;
 
       if (status != 'OPEN' && status != 'CANCELLED') {
         try {
-          final workerResponse = await dio.get('/jobs/${widget.jobId}/assigned-worker');
+          final workerResponse =
+              await dio.get('/jobs/${widget.jobId}/assigned-worker');
           newAssignedWorker = workerResponse.data;
         } catch (_) {}
       }
 
-      // 4. Check if already reviewed (only for COMPLETED jobs)
       bool newHasReviewed = false;
       if (status == 'COMPLETED' && user?.id != null) {
         try {
-          final checkRes = await dio.get('/reviews/check',
-              queryParameters: {'clientId': user!.id, 'jobId': widget.jobId});
+          final checkRes = await dio.get(
+            '/reviews/check',
+            queryParameters: {'clientId': user!.id, 'jobId': widget.jobId},
+          );
           newHasReviewed = checkRes.data['hasReviewed'] == true;
         } catch (_) {}
       }
 
-      if (mounted) {
-        setState(() {
-          _jobDetails = newJobDetails;
-          _timeline = newTimeline;
-          _assignedWorker = newAssignedWorker;
-          _hasReviewed = newHasReviewed;
-          _isLoading = false;
-          _error = null;
-        });
+      if (!mounted) return;
+      setState(() {
+        _jobDetails = newJobDetails;
+        _timeline = newTimeline;
+        _assignedWorker = newAssignedWorker;
+        _hasReviewed = newHasReviewed;
+        _isLoading = false;
+        _error = null;
+      });
 
-        // Trigger map camera update if worker location changed and en route
-        final hasArrived = _isStepCompleted('WORKER_ARRIVED');
-        final isEnRoute = _isStepCompleted('WORKER_EN_ROUTE') && !hasArrived;
-        if (isEnRoute) {
-          _fetchRoutePoints();
-          if (_mapController != null &&
-              _assignedWorker?['latitude'] != null &&
-              _assignedWorker?['longitude'] != null &&
-              _jobDetails?['latitude'] != null &&
-              _jobDetails?['longitude'] != null) {
-            final jobLatLng = LatLng(_jobDetails!['latitude'], _jobDetails!['longitude']);
-            final workerLatLng = LatLng(_assignedWorker!['latitude'], _assignedWorker!['longitude']);
-            
-            final bounds = LatLngBounds(
-              southwest: LatLng(
-                jobLatLng.latitude < workerLatLng.latitude ? jobLatLng.latitude : workerLatLng.latitude,
-                jobLatLng.longitude < workerLatLng.longitude ? jobLatLng.longitude : workerLatLng.longitude,
-              ),
-              northeast: LatLng(
-                jobLatLng.latitude > workerLatLng.latitude ? jobLatLng.latitude : workerLatLng.latitude,
-                jobLatLng.longitude > workerLatLng.longitude ? jobLatLng.longitude : workerLatLng.longitude,
-              ),
-            );
-            _mapController!.animateCamera(CameraUpdate.newLatLngBounds(bounds, 50));
-          }
+      final hasArrived = _isStepCompleted('WORKER_ARRIVED');
+      final isEnRoute = _isStepCompleted('WORKER_EN_ROUTE') && !hasArrived;
+      if (isEnRoute) {
+        _fetchRoutePoints();
+        if (_mapController != null &&
+            _assignedWorker?['latitude'] != null &&
+            _assignedWorker?['longitude'] != null &&
+            _jobDetails?['latitude'] != null &&
+            _jobDetails?['longitude'] != null) {
+          final jobLatLng = LatLng(
+            (_jobDetails!['latitude'] as num).toDouble(),
+            (_jobDetails!['longitude'] as num).toDouble(),
+          );
+          final workerLatLng = LatLng(
+            (_assignedWorker!['latitude'] as num).toDouble(),
+            (_assignedWorker!['longitude'] as num).toDouble(),
+          );
+
+          final bounds = LatLngBounds(
+            southwest: LatLng(
+              jobLatLng.latitude < workerLatLng.latitude
+                  ? jobLatLng.latitude
+                  : workerLatLng.latitude,
+              jobLatLng.longitude < workerLatLng.longitude
+                  ? jobLatLng.longitude
+                  : workerLatLng.longitude,
+            ),
+            northeast: LatLng(
+              jobLatLng.latitude > workerLatLng.latitude
+                  ? jobLatLng.latitude
+                  : workerLatLng.latitude,
+              jobLatLng.longitude > workerLatLng.longitude
+                  ? jobLatLng.longitude
+                  : workerLatLng.longitude,
+            ),
+          );
+          _mapController!.animateCamera(CameraUpdate.newLatLngBounds(bounds, 50));
         }
       }
     } catch (e) {
-      if (mounted && !background) {
+      if (!mounted) return;
+      if (!background) {
         setState(() {
           _isLoading = false;
           _error = e.toString();
@@ -216,19 +231,32 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
     }
   }
 
-
   Future<void> _cancelJob() async {
+    final c = context.sevaColors;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cancel Job'),
-        content: const Text('Are you sure you want to cancel this job? This action cannot be undone.'),
+        backgroundColor: c.cardBg,
+        title: Text('Cancel job', style: TextStyle(color: c.textPrimary)),
+        content: Text(
+          'Are you sure you want to cancel this job? This action cannot be undone.',
+          style: TextStyle(color: c.textSecondary),
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('No', style: TextStyle(color: c.textSecondary)),
+          ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('Yes, Cancel', style: TextStyle(color: Colors.white)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: c.danger,
+              minimumSize: const Size(100, 40),
+            ),
+            child: const Text(
+              'Yes, cancel',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
@@ -241,17 +269,21 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
       final dio = ref.read(dioClientProvider).dio;
       await dio.put('/jobs/${widget.jobId}/cancel');
       await _fetchData();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Job cancelled successfully'), backgroundColor: Colors.red),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Job cancelled'),
+          backgroundColor: context.sevaColors.danger,
+        ),
+      );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to cancel job: $e'), backgroundColor: Colors.red),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to cancel job: $e'),
+          backgroundColor: context.sevaColors.danger,
+        ),
+      );
       setState(() => _isLoading = false);
     }
   }
@@ -262,80 +294,107 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
       final dio = ref.read(dioClientProvider).dio;
       await dio.post('/jobs/${widget.jobId}/confirm-payment');
       await _fetchData();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Payment confirmed!'), backgroundColor: Colors.green),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Payment confirmed'),
+          backgroundColor: context.sevaColors.positive,
+        ),
+      );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to confirm payment: $e'), backgroundColor: Colors.red),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to confirm payment: $e'),
+          backgroundColor: context.sevaColors.danger,
+        ),
+      );
       setState(() => _isLoading = false);
     }
   }
 
-  void _showComplaintDialog() {
+  Future<void> _showComplaintDialog() async {
+    final c = context.sevaColors;
     final controller = TextEditingController();
-    showDialog(
+    final desc = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('File Complaint'),
+        backgroundColor: c.cardBg,
+        title: Text('File complaint', style: TextStyle(color: c.textPrimary)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Your complaint will be reviewed by the admin panel.',
-              style: TextStyle(fontSize: 13, color: Colors.grey),
+            Text(
+              'Your complaint will be reviewed by the admin team.',
+              style: TextStyle(fontSize: 13, color: c.textSecondary),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: controller,
               maxLines: 4,
-              decoration: const InputDecoration(
+              style: TextStyle(color: c.textPrimary),
+              decoration: InputDecoration(
                 hintText: 'Describe the issue in detail...',
-                border: OutlineInputBorder(),
+                hintStyle: TextStyle(color: c.textMuted),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                ),
               ),
             ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text('Cancel', style: TextStyle(color: c.textSecondary)),
+          ),
           ElevatedButton(
-            onPressed: () async {
-              final desc = controller.text.trim();
-              if (desc.isEmpty) return;
-              Navigator.pop(ctx);
-              _submitComplaint(desc);
+            onPressed: () {
+              final text = controller.text.trim();
+              if (text.isEmpty) return;
+              Navigator.pop(ctx, text);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2A9134)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: c.accent,
+              minimumSize: const Size(88, 40),
+            ),
             child: const Text('Submit', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
+    controller.dispose();
+
+    if (desc != null && desc.isNotEmpty && mounted) {
+      await _submitComplaint(desc);
+    }
   }
 
   Future<void> _submitComplaint(String description) async {
     setState(() => _isLoading = true);
     try {
       final dio = ref.read(dioClientProvider).dio;
-      await dio.post('/jobs/${widget.jobId}/complaint', data: {'description': description});
+      await dio.post(
+        '/jobs/${widget.jobId}/complaint',
+        data: {'description': description},
+      );
       await _fetchData();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Complaint filed successfully.'), backgroundColor: Colors.orange),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Complaint filed'),
+          backgroundColor: context.sevaColors.warning,
+        ),
+      );
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to file complaint: $e'), backgroundColor: Colors.red),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to file complaint: $e'),
+          backgroundColor: context.sevaColors.danger,
+        ),
+      );
       setState(() => _isLoading = false);
     }
   }
@@ -345,7 +404,8 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
   }
 
   String _getStepTime(String status) {
-    final entry = _timeline.firstWhere((t) => t['status'] == status, orElse: () => null);
+    final entry =
+        _timeline.firstWhere((t) => t['status'] == status, orElse: () => null);
     if (entry == null || entry['updatedAt'] == null) return '';
     try {
       final dt = DateTime.parse(entry['updatedAt']);
@@ -357,146 +417,163 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).extension<SevaLinkColors>() ?? SevaLinkColors.light;
+    final c = context.sevaColors;
 
     if (_isLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator(color: Color(0xFF2A9134))),
+      return Scaffold(
+        backgroundColor: c.bodyBg,
+        appBar: SevaAppBar(
+          title: 'Job timeline',
+          showBack: true,
+          onBack: () {
+            ref.invalidate(clientJobsProvider);
+            context.go('/client/jobs');
+          },
+        ),
+        body: Center(child: CircularProgressIndicator(color: c.accent)),
       );
     }
 
     if (_error != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Job Timeline')),
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('Error loading timeline: $_error', style: const TextStyle(color: Colors.red)),
-              const SizedBox(height: 16),
-              ElevatedButton(onPressed: _fetchData, child: const Text('Retry')),
-            ],
-          ),
+        backgroundColor: c.bodyBg,
+        appBar: SevaAppBar(
+          title: 'Job timeline',
+          showBack: true,
+          onBack: () {
+            ref.invalidate(clientJobsProvider);
+            context.go('/client/jobs');
+          },
+        ),
+        body: SevaEmptyState(
+          icon: LucideIcons.alertTriangle,
+          title: 'Error loading timeline',
+          message: _error,
+          actionLabel: 'Retry',
+          onAction: _fetchData,
         ),
       );
     }
 
-    final jobTitle = _jobDetails?['title'] ?? 'Job Timeline';
+    final jobTitle = _jobDetails?['title'] ?? 'Job timeline';
     final jobStatus = _jobDetails?['status'] ?? 'ASSIGNED';
     final clientConfirmed = _jobDetails?['clientPaymentConfirmed'] ?? false;
     final workerConfirmed = _jobDetails?['workerPaymentConfirmed'] ?? false;
 
-    // Timeline status checking
     final hasArrived = _isStepCompleted('WORKER_ARRIVED');
     final isDone = _isStepCompleted('JOB_DONE');
     final isEnRoute = _isStepCompleted('WORKER_EN_ROUTE') && !hasArrived;
 
     return Scaffold(
-      backgroundColor: colors.bodyBg,
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF2A9134),
-        foregroundColor: Colors.white,
-        title: Text(jobTitle, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            // Invalidate so ClientJobsScreen gets fresh data on return
-            ref.invalidate(clientJobsProvider);
-            context.go('/client/jobs');
-          },
-        ),
+      backgroundColor: c.bodyBg,
+      appBar: SevaAppBar(
+        title: jobTitle,
+        showBack: true,
+        onBack: () {
+          ref.invalidate(clientJobsProvider);
+          context.go('/client/jobs');
+        },
       ),
       body: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Map section (only en route)
-              if (isEnRoute &&
-                  _assignedWorker?['latitude'] != null &&
-                  _assignedWorker?['longitude'] != null &&
-                  _jobDetails?['latitude'] != null &&
-                  _jobDetails?['longitude'] != null) ...[
-                _buildLiveMapSection(colors),
-                const SizedBox(height: 20),
-              ],
-
-              // Worker details
-              if (_assignedWorker != null) ...[
-                _buildWorkerCard(colors),
-                const SizedBox(height: 20),
-              ],
-
-              // Stepper list
-              _buildStepperCard(colors),
-              const SizedBox(height: 20),
-
-              // Dual Payment checkmarks
-              if (isDone) ...[
-                _buildPaymentStatusCard(colors, clientConfirmed, workerConfirmed),
-                const SizedBox(height: 20),
-              ],
-
-              // Action buttons
-              _buildActions(jobStatus, hasArrived, isDone),
-              const SizedBox(height: 40),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (isEnRoute &&
+                _assignedWorker?['latitude'] != null &&
+                _assignedWorker?['longitude'] != null &&
+                _jobDetails?['latitude'] != null &&
+                _jobDetails?['longitude'] != null) ...[
+              _buildLiveMapSection(c),
+              const SizedBox(height: 16),
             ],
-          ),
+            if (_assignedWorker != null) ...[
+              _buildWorkerCard(c),
+              const SizedBox(height: 16),
+            ],
+            _buildStepperCard(c),
+            const SizedBox(height: 16),
+            if (isDone) ...[
+              _buildPaymentStatusCard(c, clientConfirmed, workerConfirmed),
+              const SizedBox(height: 16),
+            ],
+            _buildActions(c, jobStatus, hasArrived, isDone),
+            const SizedBox(height: 36),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildLiveMapSection(SevaLinkColors colors) {
-    final jobLatLng = LatLng(_jobDetails!['latitude'], _jobDetails!['longitude']);
-    final workerLatLng = LatLng(_assignedWorker!['latitude'], _assignedWorker!['longitude']);
+  Widget _buildLiveMapSection(SevaLinkColors c) {
+    final jobLatLng = LatLng(
+      (_jobDetails!['latitude'] as num).toDouble(),
+      (_jobDetails!['longitude'] as num).toDouble(),
+    );
+    final workerLatLng = LatLng(
+      (_assignedWorker!['latitude'] as num).toDouble(),
+      (_assignedWorker!['longitude'] as num).toDouble(),
+    );
 
     return Container(
-      height: 250,
+      height: 240,
       decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 4))],
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        border: Border.all(color: c.border),
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
         child: GoogleMap(
           initialCameraPosition: CameraPosition(target: jobLatLng, zoom: 13),
           onMapCreated: (ctrl) {
             _mapController = ctrl;
-            // set bounds
             final bounds = LatLngBounds(
               southwest: LatLng(
-                jobLatLng.latitude < workerLatLng.latitude ? jobLatLng.latitude : workerLatLng.latitude,
-                jobLatLng.longitude < workerLatLng.longitude ? jobLatLng.longitude : workerLatLng.longitude,
+                jobLatLng.latitude < workerLatLng.latitude
+                    ? jobLatLng.latitude
+                    : workerLatLng.latitude,
+                jobLatLng.longitude < workerLatLng.longitude
+                    ? jobLatLng.longitude
+                    : workerLatLng.longitude,
               ),
               northeast: LatLng(
-                jobLatLng.latitude > workerLatLng.latitude ? jobLatLng.latitude : workerLatLng.latitude,
-                jobLatLng.longitude > workerLatLng.longitude ? jobLatLng.longitude : workerLatLng.longitude,
+                jobLatLng.latitude > workerLatLng.latitude
+                    ? jobLatLng.latitude
+                    : workerLatLng.latitude,
+                jobLatLng.longitude > workerLatLng.longitude
+                    ? jobLatLng.longitude
+                    : workerLatLng.longitude,
               ),
             );
-            _mapController!.animateCamera(CameraUpdate.newLatLngBounds(bounds, 50));
+            _mapController!
+                .animateCamera(CameraUpdate.newLatLngBounds(bounds, 50));
           },
           markers: {
             Marker(
               markerId: const MarkerId('job'),
               position: jobLatLng,
-              infoWindow: const InfoWindow(title: 'Job Location'),
-              icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange),
+              infoWindow: const InfoWindow(title: 'Job location'),
+              icon: BitmapDescriptor.defaultMarkerWithHue(
+                BitmapDescriptor.hueOrange,
+              ),
             ),
             Marker(
               markerId: const MarkerId('worker'),
               position: workerLatLng,
-              infoWindow: const InfoWindow(title: 'Worker Live Location'),
-              icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueCyan),
+              infoWindow: const InfoWindow(title: 'Worker live location'),
+              icon: BitmapDescriptor.defaultMarkerWithHue(
+                BitmapDescriptor.hueAzure,
+              ),
             ),
           },
           polylines: {
             Polyline(
               polylineId: const PolylineId('route'),
-              points: _routePoints.isNotEmpty ? _routePoints : [jobLatLng, workerLatLng],
-              color: const Color(0xFF2A9134),
+              points: _routePoints.isNotEmpty
+                  ? _routePoints
+                  : [jobLatLng, workerLatLng],
+              color: AppTheme.primaryColor,
               width: 4,
             ),
           },
@@ -505,71 +582,78 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
     );
   }
 
-  Widget _buildWorkerCard(SevaLinkColors colors) {
+  Widget _buildWorkerCard(SevaLinkColors c) {
     final user = _assignedWorker!['user'] ?? {};
     final name = user['fullName'] ?? 'Worker';
     final phone = user['phoneNumber'] ?? '';
     final rating = (_assignedWorker!['rating'] ?? 5.0).toDouble();
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 4))],
-      ),
+    return SevaCard(
       child: Row(
         children: [
-          CircleAvatar(
-            backgroundColor: const Color(0xFFE8F5F2),
-            radius: 24,
-            child: Text(
-              name.isNotEmpty ? name[0].toUpperCase() : 'W',
-              style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFF2A9134), fontSize: 18),
-            ),
-          ),
+          SevaAvatar(name: name, radius: 24),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 4),
+                Text(
+                  name,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
                 Row(
                   children: [
-                    const Icon(Icons.star, color: Colors.amber, size: 16),
+                    Icon(LucideIcons.star, color: c.warning, size: 14),
                     const SizedBox(width: 4),
-                    Text(rating.toStringAsFixed(1), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                    Text(
+                      rating.toStringAsFixed(1),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
                   ],
                 ),
                 if (phone.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(phone, style: TextStyle(color: colors.textSecondary, fontSize: 13)),
+                  const SizedBox(height: 3),
+                  Text(
+                    phone,
+                    style: TextStyle(color: c.textSecondary, fontSize: 13),
+                  ),
                 ],
               ],
             ),
           ),
           if (phone.isNotEmpty) ...[
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             Container(
               decoration: BoxDecoration(
-                color: const Color(0xFF054A29).withValues(alpha: 0.1),
+                color: c.cardBg2,
                 shape: BoxShape.circle,
+                border: Border.all(color: c.border),
               ),
               child: IconButton(
-                icon: const Icon(Icons.phone, color: Color(0xFF054A29)),
+                icon: Icon(LucideIcons.phone, color: c.textPrimary, size: 18),
                 onPressed: () => _makeCall(phone),
               ),
             ),
           ],
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           Container(
             decoration: BoxDecoration(
-              color: const Color(0xFFD3410A).withValues(alpha: 0.1),
+              color: c.accentSoft,
               shape: BoxShape.circle,
+              border: Border.all(color: c.accent.withValues(alpha: 0.3)),
             ),
             child: IconButton(
-              icon: const Icon(Icons.chat_bubble_outline, color: Color(0xFFD3410A)),
+              icon: Icon(LucideIcons.messageSquare, color: c.accent, size: 18),
               onPressed: () {
                 final userId = user['id'] ?? 0;
                 if (userId != 0) {
@@ -592,31 +676,64 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
     );
   }
 
-  Widget _buildStepperCard(SevaLinkColors colors) {
+  Widget _buildStepperCard(SevaLinkColors c) {
     final steps = [
-      {'status': 'JOB_POSTED', 'label': 'Job Posted', 'desc': 'Job successfully posted'},
-      {'status': 'QUOTE_RECEIVED', 'label': 'Quotes Received', 'desc': 'Received worker bids'},
-      {'status': 'QUOTE_ACCEPTED', 'label': 'Worker Assigned', 'desc': 'Worker assigned & details shared'},
-      {'status': 'WORKER_EN_ROUTE', 'label': 'Worker En Route', 'desc': 'Worker on the way'},
-      {'status': 'WORKER_ARRIVED', 'label': 'Worker Arrived', 'desc': 'Worker arrived at location'},
-      {'status': 'JOB_STARTED', 'label': 'Job Started', 'desc': 'Work is in progress'},
-      {'status': 'JOB_DONE', 'label': 'Job Done', 'desc': 'Job marked done by worker'},
-      {'status': 'PAYMENT_DONE', 'label': 'Completed', 'desc': 'Payment confirmed & completed'},
+      {
+        'status': 'JOB_POSTED',
+        'label': 'Job posted',
+        'desc': 'Job successfully posted',
+      },
+      {
+        'status': 'QUOTE_RECEIVED',
+        'label': 'Quotes received',
+        'desc': 'Received worker bids',
+      },
+      {
+        'status': 'QUOTE_ACCEPTED',
+        'label': 'Worker assigned',
+        'desc': 'Worker assigned and details shared',
+      },
+      {
+        'status': 'WORKER_EN_ROUTE',
+        'label': 'Worker en route',
+        'desc': 'Worker on the way',
+      },
+      {
+        'status': 'WORKER_ARRIVED',
+        'label': 'Worker arrived',
+        'desc': 'Worker arrived at location',
+      },
+      {
+        'status': 'JOB_STARTED',
+        'label': 'Job started',
+        'desc': 'Work is in progress',
+      },
+      {
+        'status': 'JOB_DONE',
+        'label': 'Job done',
+        'desc': 'Job marked done by worker',
+      },
+      {
+        'status': 'PAYMENT_DONE',
+        'label': 'Completed',
+        'desc': 'Payment confirmed and completed',
+      },
     ];
 
-
-    return Container(
+    return SevaCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 4))],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Status Progress', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-          const SizedBox(height: 20),
+          Text(
+            'Status progress',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 16,
+              color: c.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 18),
           ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -637,17 +754,21 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
                         height: 20,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: isCompleted ? const Color(0xFF16A34A) : Colors.grey.shade300,
+                          color: isCompleted ? c.positive : c.border,
                         ),
                         child: isCompleted
-                            ? const Icon(Icons.check, size: 12, color: Colors.white)
+                            ? const Icon(
+                                LucideIcons.check,
+                                size: 12,
+                                color: Colors.white,
+                              )
                             : null,
                       ),
                       if (!isLast)
                         Container(
                           width: 2,
                           height: 40,
-                          color: isCompleted ? const Color(0xFF16A34A) : Colors.grey.shade300,
+                          color: isCompleted ? c.positive : c.border,
                         ),
                     ],
                   ),
@@ -659,9 +780,9 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
                         Text(
                           step['label']!,
                           style: TextStyle(
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                             fontSize: 14,
-                            color: isCompleted ? colors.textPrimary : Colors.grey,
+                            color: isCompleted ? c.textPrimary : c.textMuted,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -669,14 +790,22 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
                           step['desc']!,
                           style: TextStyle(
                             fontSize: 12,
-                            color: isCompleted ? colors.textSecondary : Colors.grey.shade400,
+                            color:
+                                isCompleted ? c.textSecondary : c.textMuted,
                           ),
                         ),
                       ],
                     ),
                   ),
                   if (time.isNotEmpty)
-                    Text(time, style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
+                    Text(
+                      time,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: c.textMuted,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
                 ],
               );
             },
@@ -686,24 +815,37 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
     );
   }
 
-  Widget _buildPaymentStatusCard(SevaLinkColors colors, bool clientConfirmed, bool workerConfirmed) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.cardBg,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 4))],
-      ),
+  Widget _buildPaymentStatusCard(
+    SevaLinkColors c,
+    bool clientConfirmed,
+    bool workerConfirmed,
+  ) {
+    return SevaCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Payment Confirmation Required', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+          Text(
+            'Payment confirmation',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 15,
+              color: c.textPrimary,
+            ),
+          ),
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildConfirmationStatusRow('Client Confirmed', clientConfirmed),
-              _buildConfirmationStatusRow('Worker Confirmed', workerConfirmed),
+              _buildConfirmationStatusRow(
+                c,
+                'Client confirmed',
+                clientConfirmed,
+              ),
+              _buildConfirmationStatusRow(
+                c,
+                'Worker confirmed',
+                workerConfirmed,
+              ),
             ],
           ),
         ],
@@ -711,48 +853,64 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
     );
   }
 
-  Widget _buildConfirmationStatusRow(String label, bool confirmed) {
+  Widget _buildConfirmationStatusRow(
+    SevaLinkColors c,
+    String label,
+    bool confirmed,
+  ) {
     return Row(
       children: [
         Icon(
-          confirmed ? Icons.check_circle : Icons.radio_button_unchecked,
-          color: confirmed ? const Color(0xFF16A34A) : Colors.grey,
-          size: 20,
+          confirmed ? LucideIcons.checkCircle2 : Icons.radio_button_unchecked,
+          color: confirmed ? c.positive : c.textMuted,
+          size: 18,
         ),
         const SizedBox(width: 6),
-        Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: c.textPrimary,
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildActions(String status, bool hasArrived, bool isDone) {
+  Widget _buildActions(
+    SevaLinkColors c,
+    String status,
+    bool hasArrived,
+    bool isDone,
+  ) {
     final isCancelled = status == 'CANCELLED';
     final isCompleted = status == 'COMPLETED';
 
     if (isCancelled) return const SizedBox.shrink();
 
-    // COMPLETED state: show Rate Worker or already reviewed badge
     if (isCompleted) {
       final workerId = _assignedWorker?['id'] as int?;
-      final workerName = (_assignedWorker?['user'] as Map?)?['fullName'] as String?;
+      final workerName =
+          (_assignedWorker?['user'] as Map?)?['fullName'] as String?;
       if (_hasReviewed) {
         return Container(
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
           decoration: BoxDecoration(
-            color: const Color(0xFF16A34A).withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF16A34A).withValues(alpha: 0.3)),
+            color: c.positiveBg,
+            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+            border: Border.all(color: c.positive.withValues(alpha: 0.3)),
           ),
-          child: const Row(
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 22),
-              SizedBox(width: 10),
+              Icon(LucideIcons.checkCircle2, color: c.positive, size: 20),
+              const SizedBox(width: 10),
               Text(
-                'Review Submitted — Thank you!',
+                'Review submitted',
                 style: TextStyle(
-                  color: Color(0xFF16A34A),
-                  fontWeight: FontWeight.bold,
+                  color: c.positive,
+                  fontWeight: FontWeight.w600,
                   fontSize: 15,
                 ),
               ),
@@ -760,7 +918,9 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
           ),
         );
       }
-      return ElevatedButton.icon(
+      return SevaButton(
+        label: 'Rate and review worker',
+        icon: LucideIcons.star,
         onPressed: workerId == null
             ? null
             : () async {
@@ -774,71 +934,85 @@ class _ClientJobTimelineScreenState extends ConsumerState<ClientJobTimelineScree
                     ),
                   ),
                 );
-                // Refresh to pick up hasReviewed status
-                _fetchData(background: true);
+                if (mounted) _fetchData(background: true);
               },
-        icon: const Icon(Icons.star_rounded, color: Colors.white),
-        label: const Text(
-          'Rate & Review Worker',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF2A9134),
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          elevation: 0,
-        ),
       );
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Payment Confirm Action
         if (isDone && _jobDetails!['clientPaymentConfirmed'] != true)
-          ElevatedButton.icon(
-            onPressed: _confirmPayment,
-            icon: const Icon(Icons.check, color: Colors.white),
-            label: const Text('Confirm Payment Received', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF16A34A),
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: ElevatedButton.icon(
+              onPressed: _confirmPayment,
+              icon: const Icon(LucideIcons.check, color: Colors.white),
+              label: const Text(
+                'Confirm payment received',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: c.positive,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                ),
+              ),
             ),
           ),
-        
-        const SizedBox(height: 12),
-
         Row(
           children: [
-            // Cancel Job (only before arrival)
             if (!hasArrived)
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _cancelJob,
-                  icon: const Icon(Icons.cancel, color: Colors.red),
-                  label: const Text('Cancel Job', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                  icon: Icon(LucideIcons.x, color: c.danger, size: 18),
+                  label: Text(
+                    'Cancel job',
+                    style: TextStyle(
+                      color: c.danger,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.red, width: 1.5),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    side: BorderSide(color: c.danger, width: 1.2),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppTheme.radiusControl,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            
-            if (!hasArrived) const SizedBox(width: 12),
-
-            // Complaint (only after arrival)
             if (hasArrived)
               Expanded(
                 child: OutlinedButton.icon(
                   onPressed: _showComplaintDialog,
-                  icon: const Icon(Icons.warning_amber_rounded, color: Colors.orange),
-                  label: const Text('File Complaint', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+                  icon: Icon(
+                    LucideIcons.alertTriangle,
+                    color: c.warning,
+                    size: 18,
+                  ),
+                  label: Text(
+                    'File complaint',
+                    style: TextStyle(
+                      color: c.warning,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Colors.orange, width: 1.5),
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    side: BorderSide(color: c.warning, width: 1.2),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        AppTheme.radiusControl,
+                      ),
+                    ),
                   ),
                 ),
               ),

@@ -1,413 +1,355 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import '../../../core/themes/app_theme.dart';
 import '../../../providers/auth_provider.dart';
-import '../../../providers/client_profile_provider.dart';
 import '../../../providers/client_jobs_provider.dart';
+import '../../../providers/client_profile_provider.dart';
+import '../../../providers/theme_provider.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 
 class ClientProfileScreen extends ConsumerStatefulWidget {
   const ClientProfileScreen({super.key});
 
   @override
-  ConsumerState<ClientProfileScreen> createState() => _ClientProfileScreenState();
+  ConsumerState<ClientProfileScreen> createState() =>
+      _ClientProfileScreenState();
 }
 
 class _ClientProfileScreenState extends ConsumerState<ClientProfileScreen> {
-  int _currentNavIndex = 3; // Profile is index 3
+  final int _currentNavIndex = 3;
 
   void _onNavTapped(int index) {
     if (index == _currentNavIndex) return;
     switch (index) {
       case 0:
         context.go('/client/home');
-        setState(() => _currentNavIndex = 0);
         break;
       case 1:
         context.go('/client/jobs');
-        setState(() => _currentNavIndex = 1);
         break;
       case 2:
         context.go('/client/chat');
-        setState(() => _currentNavIndex = 2);
         break;
       case 3:
-        setState(() => _currentNavIndex = 3);
         break;
-      default:
-        setState(() => _currentNavIndex = index);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     final profileState = ref.watch(clientProfileProvider);
     final authState = ref.watch(authProvider);
+    final themeMode = ref.watch(themeProvider);
     final clientId = authState.user?.id ?? 0;
     final jobStatsAsync = ref.watch(clientJobStatsProvider(clientId));
 
     String fullName = 'Loading...';
     String email = 'Loading...';
-    String phone = 'Loading...';
+    String phone = 'Not provided';
     String location = 'Not provided';
-    String memberSince = 'Joined recently';
-    String initials = 'U';
+    const String memberSince = 'Joined recently';
     String? networkImageUrl;
 
     if (profileState is AsyncData) {
       final profile = profileState.value!;
-      fullName = profile.fullName.isNotEmpty ? profile.fullName : (authState.user?.fullName ?? 'Priya Desai');
-      email = profile.email.isNotEmpty ? profile.email : (authState.user?.email ?? 'priya.desai@email.com');
-      phone = profile.phoneNumber.isNotEmpty ? profile.phoneNumber : (authState.user?.phoneNumber ?? 'Not provided');
+      fullName = profile.fullName.isNotEmpty
+          ? profile.fullName
+          : (authState.user?.fullName ?? 'Client');
+      email = profile.email.isNotEmpty
+          ? profile.email
+          : (authState.user?.email ?? 'Not provided');
+      phone = profile.phoneNumber.isNotEmpty
+          ? profile.phoneNumber
+          : (authState.user?.phoneNumber ?? 'Not provided');
       location = profile.location?.isNotEmpty == true
           ? profile.location!
-          : (authState.profileExtra.location.isNotEmpty ? authState.profileExtra.location : 'Not provided');
-      initials = _getInitials(fullName);
-      networkImageUrl = profile.profileImageUrl ?? authState.profileExtra.profileImagePath;
+          : (authState.profileExtra.location.isNotEmpty
+              ? authState.profileExtra.location
+              : 'Not provided');
+      networkImageUrl =
+          profile.profileImageUrl ?? authState.profileExtra.profileImagePath;
     } else if (authState.user != null) {
       fullName = authState.user!.fullName;
       email = authState.user!.email;
-      phone = authState.user!.phoneNumber.isNotEmpty ? authState.user!.phoneNumber : 'Not provided';
-      location = authState.profileExtra.location.isNotEmpty ? authState.profileExtra.location : 'Not provided';
-      initials = _getInitials(fullName);
+      phone = authState.user!.phoneNumber.isNotEmpty
+          ? authState.user!.phoneNumber
+          : 'Not provided';
+      location = authState.profileExtra.location.isNotEmpty
+          ? authState.profileExtra.location
+          : 'Not provided';
       networkImageUrl = authState.profileExtra.profileImagePath;
     } else if (profileState is AsyncError) {
       fullName = 'Error loading profile';
+      email = 'Unavailable';
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: c.bodyBg,
+      appBar: SevaAppBar(
+        title: 'My profile',
+        showBack: true,
+        onBack: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/client/home');
+          }
+        },
+      ),
       body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            _buildHeader(initials, networkImageUrl),
-            const SizedBox(height: 60),
-            
-            Text(
-              fullName,
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF1F2937),
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Client',
-              style: TextStyle(
-                fontSize: 16,
-                color: Color(0xFF6B7280),
-              ),
-            ),
-            const SizedBox(height: 24),
-            
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+            // Identity Card
+            SevaCard(
+              padding: const EdgeInsets.all(20),
               child: Column(
                 children: [
-                  _buildDetailCard(Icons.mail_outline_rounded, 'Email', email),
-                  const SizedBox(height: 12),
-                  _buildDetailCard(Icons.phone_outlined, 'Phone', phone),
-                  const SizedBox(height: 12),
-                  _buildDetailCard(Icons.location_on_outlined, 'Location', location),
-                  const SizedBox(height: 12),
-                  _buildDetailCard(Icons.calendar_today_outlined, 'Member Since', memberSince),
-                  
-                  const SizedBox(height: 24),
-                  
-                  SizedBox(
-                    width: double.infinity,
-                    height: 56,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        context.push('/client/edit-profile');
-                      },
-                      icon: const Icon(Icons.edit_outlined, color: Colors.white),
-                      label: const Text(
-                        'Edit Profile',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF054A29),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        elevation: 0,
-                      ),
+                  SevaAvatar(
+                    imageUrl: networkImageUrl,
+                    name: fullName,
+                    radius: 40,
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    fullName,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: c.textPrimary,
                     ),
                   ),
-                  
-                  const SizedBox(height: 24),
-                  _buildActivityCard(jobStatsAsync),
-                  
-                  const SizedBox(height: 24),
-                  _buildSettingsCard(),
-                  
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Client',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: c.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  SevaButton(
+                    label: 'Edit profile',
+                    icon: Icons.edit_outlined,
+                    onPressed: () => context.push('/client/edit-profile'),
+                  ),
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+
+            // Contact Details
+            SevaCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  _buildDetailRow(c, LucideIcons.mail, 'Email', email),
+                  Divider(color: c.divider, height: 24),
+                  _buildDetailRow(c, LucideIcons.phone, 'Phone', phone),
+                  Divider(color: c.divider, height: 24),
+                  _buildDetailRow(c, LucideIcons.mapPin, 'Location', location),
+                  Divider(color: c.divider, height: 24),
+                  _buildDetailRow(
+                    c,
+                    LucideIcons.calendar,
+                    'Member since',
+                    memberSince,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Activity
+            _buildActivityCard(c, jobStatsAsync),
+            const SizedBox(height: 16),
+
+            // Settings (including Dark mode toggle)
+            _buildSettingsCard(c, themeMode),
+            const SizedBox(height: 28),
           ],
         ),
       ),
-      bottomNavigationBar: _buildBottomNavigationBar(),
+      bottomNavigationBar: SevaBottomNavBar.client(
+        currentIndex: _currentNavIndex,
+        onTap: _onNavTapped,
+      ),
     );
   }
 
-  String _getInitials(String name) {
-    List<String> names = name.split(' ');
-    String initials = '';
-    int numWords = names.length > 2 ? 2 : names.length;
-    for (int i = 0; i < numWords; i++) {
-      if (names[i].isNotEmpty) {
-        initials += names[i][0].toUpperCase();
-      }
-    }
-    return initials.isEmpty ? 'U' : initials;
-  }
-
-  Widget _buildHeader(String initials, String? networkImageUrl) {
-    return Stack(
-      clipBehavior: Clip.none,
+  Widget _buildDetailRow(
+    SevaLinkColors c,
+    IconData icon,
+    String label,
+    String value,
+  ) {
+    return Row(
       children: [
-        // Green header banner
-        Container(
-          height: 160,
-          width: double.infinity,
-          color: const Color(0xFF054A29),
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    onPressed: () {
-                      if (context.canPop()) {
-                        context.pop();
-                      } else {
-                        context.go('/client/home');
-                      }
-                    },
-                  ),
-                  const Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(top: 12.0, right: 48.0),
-                      child: Text(
-                        'My Profile',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+        Icon(icon, color: c.textMuted, size: 18),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: c.textMuted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-          ),
-        ),
-        // Avatar
-        Positioned(
-          bottom: -50,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: Container(
-              width: 100,
-              height: 100,
-              decoration: BoxDecoration(
-                color: const Color(0xFF054A29),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 4),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: TextStyle(
+                  color: c.textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-              child: ClipOval(
-                child: networkImageUrl != null && networkImageUrl.isNotEmpty
-                    ? Image.network(
-                        networkImageUrl,
-                        width: 100,
-                        height: 100,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Center(
-                          child: Text(
-                            initials,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 36,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                      )
-                    : Center(
-                        child: Text(
-                          initials,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 36,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-              ),
-            ),
+            ],
           ),
         ),
       ],
     );
   }
 
-  Widget _buildDetailCard(IconData icon, String label, String value) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: const Color(0xFF9CA3AF), size: 24),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Color(0xFF6B7280),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    color: Color(0xFF1F2937),
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActivityCard(AsyncValue<Map<String, dynamic>> jobStatsAsync) {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade100),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+  Widget _buildActivityCard(
+    SevaLinkColors c,
+    AsyncValue<Map<String, dynamic>> jobStatsAsync,
+  ) {
+    return SevaCard(
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Activity',
             style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1F2937),
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: c.textPrimary,
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           jobStatsAsync.when(
             data: (stats) {
               final jobsPosted = stats['total']?.toString() ?? '0';
               final completed = stats['done']?.toString() ?? '0';
               return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _buildStatColumn(jobsPosted, 'Jobs Posted'),
-                  _buildStatColumn(completed, 'Completed'),
+                  Expanded(child: _buildStatColumn(c, jobsPosted, 'Jobs posted')),
+                  Container(width: 1, height: 36, color: c.divider),
+                  Expanded(child: _buildStatColumn(c, completed, 'Completed')),
                 ],
               );
             },
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, stack) => const Center(child: Text('Error loading stats')),
+            loading: () => Center(
+              child: CircularProgressIndicator(color: c.accent),
+            ),
+            error: (_, _) => Text(
+              'Error loading stats',
+              style: TextStyle(color: c.textMuted, fontSize: 13),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildStatColumn(String value, String label) {
+  Widget _buildStatColumn(SevaLinkColors c, String value, String label) {
     return Column(
       children: [
         Text(
           value,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.bold,
-            color: Color(0xFF054A29),
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+            color: c.accent,
+            fontFeatures: AppTheme.tabularFigures,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: Color(0xFF6B7280),
+            color: c.textSecondary,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildSettingsCard() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade100),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+  Widget _buildSettingsCard(SevaLinkColors c, ThemeMode themeMode) {
+    return SevaCard(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Settings',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1F2937),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: Text(
+              'Settings',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: c.textPrimary,
+              ),
             ),
           ),
-          const SizedBox(height: 16),
-          _buildSettingsTile('Payment Methods'),
-          _buildSettingsTile('Notification Settings'),
-          _buildSettingsTile('Privacy & Security'),
-          _buildSettingsTile('Help & Support'),
+          SwitchListTile(
+            value: themeMode.isDark,
+            onChanged: (_) => ref.read(themeProvider.notifier).toggleTheme(),
+            activeThumbColor: c.accent,
+            secondary: Icon(
+              themeMode.isDark ? LucideIcons.moon : LucideIcons.sun,
+              color: c.textSecondary,
+              size: 18,
+            ),
+            title: Text(
+              'Dark mode',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: c.textPrimary,
+              ),
+            ),
+          ),
+          Divider(color: c.divider, height: 1),
           _buildSettingsTile(
-            'Logout',
+            c,
+            icon: LucideIcons.creditCard,
+            title: 'Payment methods',
+          ),
+          Divider(color: c.divider, height: 1),
+          _buildSettingsTile(
+            c,
+            icon: LucideIcons.bell,
+            title: 'Notification settings',
+          ),
+          Divider(color: c.divider, height: 1),
+          _buildSettingsTile(
+            c,
+            icon: LucideIcons.lock,
+            title: 'Privacy and security',
+          ),
+          Divider(color: c.divider, height: 1),
+          _buildSettingsTile(
+            c,
+            icon: LucideIcons.helpCircle,
+            title: 'Help and support',
+          ),
+          Divider(color: c.divider, height: 1),
+          _buildSettingsTile(
+            c,
+            icon: LucideIcons.logOut,
+            title: 'Logout',
             isDestructive: true,
             onTap: () async {
               await ref.read(authProvider.notifier).logout();
@@ -420,71 +362,32 @@ class _ClientProfileScreenState extends ConsumerState<ClientProfileScreen> {
     );
   }
 
-  Widget _buildSettingsTile(String title, {bool isDestructive = false, VoidCallback? onTap}) {
-    return InkWell(
+  Widget _buildSettingsTile(
+    SevaLinkColors c, {
+    required IconData icon,
+    required String title,
+    bool isDestructive = false,
+    VoidCallback? onTap,
+  }) {
+    final fg = isDestructive ? c.danger : c.textPrimary;
+    return ListTile(
       onTap: onTap ?? () {},
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16.0),
-        child: Row(
-          children: [
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w500,
-                color: isDestructive ? Colors.red : const Color(0xFF1F2937),
-              ),
-            ),
-          ],
+      leading: Icon(
+        icon,
+        color: isDestructive ? c.danger : c.textSecondary,
+        size: 18,
+      ),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
+          color: fg,
         ),
       ),
-    );
-  }
-
-  Widget _buildBottomNavigationBar() {
-    return Container(
-      decoration: BoxDecoration(
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 20,
-            offset: const Offset(0, -5),
-          ),
-        ],
-      ),
-      child: BottomNavigationBar(
-        currentIndex: _currentNavIndex,
-        onTap: _onNavTapped,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
-        elevation: 0,
-        selectedItemColor: const Color(0xFF006B3D),
-        unselectedItemColor: Colors.grey.shade400,
-        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, height: 1.5),
-        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12, height: 1.5),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Padding(padding: EdgeInsets.only(bottom: 4), child: Icon(Icons.home_outlined)),
-            activeIcon: Padding(padding: EdgeInsets.only(bottom: 4), child: Icon(Icons.home_rounded)),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            icon: Padding(padding: EdgeInsets.only(bottom: 4), child: Icon(Icons.work_outline_rounded)),
-            activeIcon: Padding(padding: EdgeInsets.only(bottom: 4), child: Icon(Icons.work_rounded)),
-            label: 'Jobs',
-          ),
-          BottomNavigationBarItem(
-            icon: Padding(padding: EdgeInsets.only(bottom: 4), child: Icon(Icons.chat_bubble_outline_rounded)),
-            activeIcon: Padding(padding: EdgeInsets.only(bottom: 4), child: Icon(Icons.chat_bubble_rounded)),
-            label: 'Chat',
-          ),
-          BottomNavigationBarItem(
-            icon: Padding(padding: EdgeInsets.only(bottom: 4), child: Icon(Icons.person_outline_rounded)),
-            activeIcon: Padding(padding: EdgeInsets.only(bottom: 4), child: Icon(Icons.person_rounded)),
-            label: 'Profile',
-          ),
-        ],
-      ),
+      trailing: isDestructive
+          ? null
+          : Icon(LucideIcons.chevronRight, color: c.textMuted, size: 16),
     );
   }
 }

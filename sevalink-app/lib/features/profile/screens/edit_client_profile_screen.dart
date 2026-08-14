@@ -2,19 +2,24 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
-import '../../../providers/client_profile_provider.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import '../../../core/themes/app_theme.dart';
 import '../../../providers/auth_provider.dart';
+import '../../../providers/client_profile_provider.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 
 class EditClientProfileScreen extends ConsumerStatefulWidget {
   const EditClientProfileScreen({super.key});
 
   @override
-  ConsumerState<EditClientProfileScreen> createState() => _EditClientProfileScreenState();
+  ConsumerState<EditClientProfileScreen> createState() =>
+      _EditClientProfileScreenState();
 }
 
-class _EditClientProfileScreenState extends ConsumerState<EditClientProfileScreen> {
+class _EditClientProfileScreenState
+    extends ConsumerState<EditClientProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late TextEditingController _emailController;
@@ -46,18 +51,6 @@ class _EditClientProfileScreenState extends ConsumerState<EditClientProfileScree
     super.dispose();
   }
 
-  String _getInitials(String name) {
-    List<String> names = name.split(' ');
-    String initials = '';
-    int numWords = names.length > 2 ? 2 : names.length;
-    for (int i = 0; i < numWords; i++) {
-      if (names[i].isNotEmpty) {
-        initials += names[i][0].toUpperCase();
-      }
-    }
-    return initials.isEmpty ? 'U' : initials;
-  }
-
   Future<void> _pickAndCropImage() async {
     final picker = ImagePicker();
     final picked = await picker.pickImage(
@@ -71,16 +64,16 @@ class _EditClientProfileScreenState extends ConsumerState<EditClientProfileScree
       aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
       uiSettings: [
         AndroidUiSettings(
-          toolbarTitle: 'Crop Photo',
-          toolbarColor: const Color(0xFF2A9134),
+          toolbarTitle: 'Crop photo',
+          toolbarColor: AppTheme.primaryColor,
           toolbarWidgetColor: Colors.white,
-          activeControlsWidgetColor: const Color(0xFF2A9134),
+          activeControlsWidgetColor: AppTheme.primaryColor,
           initAspectRatio: CropAspectRatioPreset.square,
           lockAspectRatio: true,
           hideBottomControls: false,
         ),
         IOSUiSettings(
-          title: 'Crop Photo',
+          title: 'Crop photo',
           aspectRatioLockEnabled: true,
           resetAspectRatioEnabled: false,
         ),
@@ -106,8 +99,9 @@ class _EditClientProfileScreenState extends ConsumerState<EditClientProfileScree
 
     setState(() => _isLoading = true);
     try {
-      final currentLocation = ref.read(clientProfileProvider).asData?.value.location 
-          ?? ref.read(authProvider).profileExtra.location;
+      final currentLocation =
+          ref.read(clientProfileProvider).asData?.value.location ??
+              ref.read(authProvider).profileExtra.location;
 
       await ref.read(clientProfileProvider.notifier).updateProfile(
             fullName: _nameController.text.trim(),
@@ -115,27 +109,28 @@ class _EditClientProfileScreenState extends ConsumerState<EditClientProfileScree
             location: currentLocation,
           );
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Profile updated successfully!'),
-            backgroundColor: Colors.green.shade600,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      if (!mounted) return;
+      final c = context.sevaColors;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Profile updated'),
+          backgroundColor: c.positive,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppTheme.radiusControl),
           ),
-        );
-        // Explicitly redirect to profile screen instead of just popping
-        context.go('/client/profile');
-      }
+        ),
+      );
+      context.go('/client/profile');
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to update profile: $e'),
-            backgroundColor: Colors.red.shade600,
-          ),
-        );
-      }
+      if (!mounted) return;
+      final c = context.sevaColors;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update profile: $e'),
+          backgroundColor: c.danger,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -143,279 +138,182 @@ class _EditClientProfileScreenState extends ConsumerState<EditClientProfileScree
 
   @override
   Widget build(BuildContext context) {
-    final initials = _getInitials(_nameController.text.isNotEmpty ? _nameController.text : 'U');
+    final c = context.sevaColors;
     final profileState = ref.watch(clientProfileProvider);
     String? networkImageUrl;
     profileState.whenData((profile) {
       networkImageUrl = profile.profileImageUrl;
     });
 
+    final displayName =
+        _nameController.text.isNotEmpty ? _nameController.text : 'User';
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
-      body: Column(
-        children: [
-          // Orange gradient header
-          Container(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                colors: [Color(0xFF2A9134), Color(0xFF3FA34D)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-            ),
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 12.0),
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () => context.pop(),
-                    ),
-                    const Expanded(
-                      child: Text(
-                        'Edit Profile',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 48), // Balance the back button
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          // Scrollable content
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    // Avatar card
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 24),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          GestureDetector(
-                            onTap: _isUploadingProfileImage ? null : _pickAndCropImage,
-                            child: Stack(
-                              children: [
-                                Container(
-                                  width: 90,
-                                  height: 90,
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF3FA34D),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: ClipOval(
-                                    child: _isUploadingProfileImage
-                                        ? const Center(
-                                            child: CircularProgressIndicator(
-                                              color: Colors.white,
-                                              strokeWidth: 2.5,
-                                            ),
-                                          )
-                                        : _profileImage != null
-                                            ? Image.file(
-                                                _profileImage!,
-                                                width: 90,
-                                                height: 90,
-                                                fit: BoxFit.cover,
-                                              )
-                                            : networkImageUrl != null && networkImageUrl!.isNotEmpty
-                                                ? Image.network(
-                                                    networkImageUrl!,
-                                                    width: 90,
-                                                    height: 90,
-                                                    fit: BoxFit.cover,
-                                                    errorBuilder: (_, __, ___) => Center(
-                                                      child: Text(
-                                                        initials,
-                                                        style: const TextStyle(
-                                                          color: Colors.white,
-                                                          fontSize: 36,
-                                                          fontWeight: FontWeight.bold,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  )
-                                                : Center(
-                                                    child: Text(
-                                                      initials,
-                                                      style: const TextStyle(
-                                                        color: Colors.white,
-                                                        fontSize: 36,
-                                                        fontWeight: FontWeight.bold,
-                                                      ),
-                                                    ),
-                                                  ),
-                                  ),
+      backgroundColor: c.bodyBg,
+      appBar: SevaAppBar(
+        title: 'Edit profile',
+        showBack: true,
+        onBack: () => context.pop(),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              // Avatar Card
+              SevaCard(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Center(
+                  child: Column(
+                    children: [
+                      GestureDetector(
+                        onTap:
+                            _isUploadingProfileImage ? null : _pickAndCropImage,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            if (_isUploadingProfileImage)
+                              Container(
+                                width: 88,
+                                height: 88,
+                                decoration: BoxDecoration(
+                                  color: c.accentSoft,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: c.border),
                                 ),
-                                Positioned(
-                                  bottom: 0,
-                                  right: 0,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(6),
-                                    decoration: BoxDecoration(
-                                      color: _isUploadingProfileImage ? Colors.grey.shade400 : const Color(0xFF2A9134),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.white, width: 2),
-                                    ),
-                                    child: const Icon(
-                                      Icons.camera_alt,
-                                      size: 14,
-                                      color: Colors.white,
-                                    ),
+                                child: Center(
+                                  child: CircularProgressIndicator(
+                                    color: c.accent,
+                                    strokeWidth: 2.5,
                                   ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Tap to change profile photo',
-                            style: TextStyle(
-                              color: Colors.grey.shade500,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 20),
-
-                    // Form fields card
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.05),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildFormField(
-                            icon: Icons.person_outline,
-                            label: 'Full Name',
-                            controller: _nameController,
-                            validator: (val) => val == null || val.isEmpty ? 'Name is required' : null,
-                          ),
-                          const Divider(height: 24),
-                          _buildFormField(
-                            icon: Icons.email_outlined,
-                            label: 'Email Address',
-                            controller: _emailController,
-                            readOnly: true,
-                          ),
-                          const Divider(height: 24),
-                          _buildFormField(
-                            icon: Icons.phone_outlined,
-                            label: 'Phone Number',
-                            controller: _phoneController,
-                            keyboardType: TextInputType.phone,
-                            validator: (val) {
-                              if (val == null || val.isEmpty) return 'Phone is required';
-                              if (val.length != 10 || !RegExp(r'^[0-9]+$').hasMatch(val)) {
-                                return 'Phone number must be exactly 10 digits';
-                              }
-                              return null;
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // Save button
-                    SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton.icon(
-                        onPressed: _isLoading ? null : _saveProfile,
-                        icon: _isLoading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2,
                                 ),
                               )
-                            : const Icon(Icons.save_outlined, color: Colors.white),
-                        label: Text(
-                          _isLoading ? 'Saving...' : 'Save Changes',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF2A9134),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          elevation: 2,
+                            else if (_profileImage != null)
+                              Container(
+                                width: 88,
+                                height: 88,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: c.border),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Image.file(
+                                  _profileImage!,
+                                  fit: BoxFit.cover,
+                                ),
+                              )
+                            else
+                              SevaAvatar(
+                                imageUrl: networkImageUrl,
+                                name: displayName,
+                                radius: 44,
+                              ),
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(
+                                  color: _isUploadingProfileImage
+                                      ? c.textMuted
+                                      : c.accent,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: c.cardBg,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  LucideIcons.camera,
+                                  size: 14,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    // Cancel text
-                    TextButton(
-                      onPressed: () => context.pop(),
-                      child: Text(
-                        'Cancel',
+                      const SizedBox(height: 12),
+                      Text(
+                        'Tap to change profile photo',
                         style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 16,
+                          color: c.textMuted,
+                          fontSize: 13,
                         ),
                       ),
-                    ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
 
-                    const SizedBox(height: 20),
+              // Form Fields Card
+              SevaCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildFormField(
+                      c: c,
+                      icon: LucideIcons.user,
+                      label: 'Full name',
+                      controller: _nameController,
+                      validator: (val) =>
+                          val == null || val.isEmpty ? 'Name is required' : null,
+                    ),
+                    Divider(height: 24, color: c.divider),
+                    _buildFormField(
+                      c: c,
+                      icon: LucideIcons.mail,
+                      label: 'Email address',
+                      controller: _emailController,
+                      readOnly: true,
+                    ),
+                    Divider(height: 24, color: c.divider),
+                    _buildFormField(
+                      c: c,
+                      icon: LucideIcons.phone,
+                      label: 'Phone number',
+                      controller: _phoneController,
+                      keyboardType: TextInputType.phone,
+                      validator: (val) {
+                        if (val == null || val.isEmpty) {
+                          return 'Phone is required';
+                        }
+                        if (val.length != 10 ||
+                            !RegExp(r'^[0-9]+$').hasMatch(val)) {
+                          return 'Phone number must be exactly 10 digits';
+                        }
+                        return null;
+                      },
+                    ),
                   ],
                 ),
               ),
-            ),
+              const SizedBox(height: 24),
+
+              SevaButton(
+                label: _isLoading ? 'Saving...' : 'Save changes',
+                loading: _isLoading,
+                onPressed: _isLoading ? null : _saveProfile,
+              ),
+              const SizedBox(height: 10),
+              SevaButton(
+                label: 'Cancel',
+                variant: SevaButtonVariant.ghost,
+                onPressed: () => context.pop(),
+              ),
+              const SizedBox(height: 20),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildFormField({
+    required SevaLinkColors c,
     required IconData icon,
     required String label,
     required TextEditingController controller,
@@ -428,13 +326,13 @@ class _EditClientProfileScreenState extends ConsumerState<EditClientProfileScree
       children: [
         Row(
           children: [
-            Icon(icon, size: 18, color: Colors.grey.shade500),
+            Icon(icon, size: 16, color: c.textMuted),
             const SizedBox(width: 8),
             Text(
               label,
               style: TextStyle(
                 fontSize: 13,
-                color: Colors.grey.shade600,
+                color: c.textSecondary,
                 fontWeight: FontWeight.w500,
               ),
             ),
@@ -447,29 +345,30 @@ class _EditClientProfileScreenState extends ConsumerState<EditClientProfileScree
           validator: validator,
           keyboardType: keyboardType,
           style: TextStyle(
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: FontWeight.w500,
-            color: readOnly ? Colors.grey.shade500 : const Color(0xFF1F2937),
+            color: readOnly ? c.textMuted : c.textPrimary,
           ),
           decoration: InputDecoration(
             filled: true,
-            fillColor: readOnly ? const Color(0xFFF9FAFB) : Colors.white,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            fillColor: readOnly ? c.cardBg2 : c.inputFill,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey.shade200),
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.border),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey.shade200),
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.border),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Color(0xFF2A9134), width: 1.5),
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.accent, width: 1.5),
             ),
             errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: Colors.red),
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.danger),
             ),
           ),
         ),

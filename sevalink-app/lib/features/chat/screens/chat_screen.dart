@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../../providers/chat_provider.dart';
-import '../../../providers/auth_provider.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import '../../../core/themes/app_theme.dart';
+import '../../../core/themes/seva_motion.dart';
 import '../../../data/models/chat_message.dart';
+import '../../../providers/auth_provider.dart';
+import '../../../providers/chat_provider.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final int otherUserId;
@@ -48,19 +52,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       imageQuality: 85,
     );
 
-    if (pickedFile == null) return;
+    if (pickedFile == null || !mounted) return;
 
     final bytes = await pickedFile.readAsBytes();
+    if (!mounted) return;
+    final c = context.sevaColors;
+
     final sizeInMb = bytes.length / (1024 * 1024);
     if (sizeInMb > 5.0) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Selected image exceeds the 5MB size limit.'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Selected image exceeds the 5MB size limit.'),
+          backgroundColor: c.danger,
+        ),
+      );
       return;
     }
 
@@ -75,21 +80,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         pickedFile.name,
         bytes,
       );
+      if (!mounted) return;
 
-      await ref.read(chatNotifierProvider(widget.otherUserId).notifier).sendMessage(
-        receiverId: widget.otherUserId,
-        content: imageUrl,
-      );
+      await ref
+          .read(chatNotifierProvider(widget.otherUserId).notifier)
+          .sendMessage(
+            receiverId: widget.otherUserId,
+            content: imageUrl,
+          );
+      if (!mounted) return;
       _scrollToBottom();
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to upload image: $e'),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
-      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to upload image: $e'),
+          backgroundColor: context.sevaColors.danger,
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -127,9 +135,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 loadingBuilder: (context, child, loadingProgress) {
                   if (loadingProgress == null) return child;
                   return const Center(
-                    child: CircularProgressIndicator(
-                      color: Colors.white,
-                    ),
+                    child: CircularProgressIndicator(color: Colors.white),
                   );
                 },
               ),
@@ -146,9 +152,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
-                    Icons.close,
+                    LucideIcons.x,
                     color: Colors.white,
-                    size: 24,
+                    size: 20,
                   ),
                 ),
               ),
@@ -171,8 +177,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
+          duration: SevaMotion.enter,
+          curve: SevaMotion.easeOut,
         );
       }
     });
@@ -183,23 +189,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (text.isEmpty) return;
 
     _messageController.clear();
-    await ref.read(chatNotifierProvider(widget.otherUserId).notifier).sendMessage(
+    await ref
+        .read(chatNotifierProvider(widget.otherUserId).notifier)
+        .sendMessage(
           receiverId: widget.otherUserId,
           content: text,
         );
+    if (!mounted) return;
     _scrollToBottom();
-  }
-
-  String _getInitials(String name) {
-    List<String> names = name.split(' ');
-    String initials = '';
-    int numWords = names.length > 2 ? 2 : names.length;
-    for (int i = 0; i < numWords; i++) {
-      if (names[i].isNotEmpty) {
-        initials += names[i][0].toUpperCase();
-      }
-    }
-    return initials.isEmpty ? 'U' : initials;
   }
 
   String _formatTime(String? dateStr) {
@@ -211,13 +208,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final amPm = hour >= 12 ? 'PM' : 'AM';
       final displayHour = hour > 12 ? hour - 12 : (hour == 0 ? 12 : hour);
       return '$displayHour:$minute $amPm';
-    } catch (e) {
+    } catch (_) {
       return '';
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     final messages = ref.watch(chatNotifierProvider(widget.otherUserId));
     final currentUser = ref.watch(authProvider).user;
     final currentUserId = currentUser?.id ?? 0;
@@ -225,42 +223,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     _scrollToBottom();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
+      backgroundColor: c.bodyBg,
       body: Column(
         children: [
           // Header
           Container(
-            color: Colors.white,
+            decoration: BoxDecoration(
+              color: c.cardBg,
+              border: Border(bottom: BorderSide(color: c.border, width: 1)),
+            ),
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 8.0),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back_ios, size: 20),
+                      icon: Icon(
+                        LucideIcons.arrowLeft,
+                        size: 20,
+                        color: c.textPrimary,
+                      ),
                       onPressed: () => context.pop(),
                     ),
-                    // Avatar
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.grey.shade300,
-                        border: Border.all(color: Colors.grey.shade200, width: 2),
-                      ),
-                      child: Center(
-                        child: Text(
-                          _getInitials(widget.otherUserName),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: Color(0xFF1F2937),
-                          ),
-                        ),
-                      ),
-                    ),
+                    SevaAvatar(name: widget.otherUserName, radius: 20),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -268,17 +254,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         children: [
                           Text(
                             widget.otherUserName,
-                            style: const TextStyle(
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF1F2937),
+                              fontWeight: FontWeight.w600,
+                              color: c.textPrimary,
                             ),
                           ),
-                          const Text(
+                          Text(
                             'Online',
                             style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF22C55E),
+                              fontSize: 12,
+                              color: c.positive,
                               fontWeight: FontWeight.w500,
                             ),
                           ),
@@ -286,7 +274,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.more_vert, color: Color(0xFF1F2937)),
+                      icon: Icon(
+                        LucideIcons.moreVertical,
+                        color: c.textSecondary,
+                        size: 20,
+                      ),
                       onPressed: () {},
                     ),
                   ],
@@ -298,190 +290,195 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           // Messages
           Expanded(
             child: messages.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.chat_outlined, size: 64, color: Colors.grey.shade300),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Start a conversation',
-                          style: TextStyle(color: Colors.grey.shade500, fontSize: 16),
-                        ),
-                      ],
-                    ),
+                ? const SevaEmptyState(
+                    icon: LucideIcons.messageSquare,
+                    title: 'Start a conversation',
+                    message: 'Send a message or photo to discuss job details.',
                   )
                 : ListView.builder(
                     controller: _scrollController,
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    itemCount: messages.length + 1, // +1 for date separator
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    itemCount: messages.length + 1,
                     itemBuilder: (context, index) {
                       if (index == 0) {
-                        return _buildDateSeparator('Today');
+                        return _buildDateSeparator(c, 'Today');
                       }
                       final message = messages[index - 1];
                       final isSent = message.senderId == currentUserId;
-                      return _buildMessageBubble(message, isSent);
+                      return _buildMessageBubble(c, message, isSent);
                     },
                   ),
           ),
 
-          // Typing indicator
           if (_isTyping)
             Padding(
               padding: const EdgeInsets.only(left: 20, bottom: 8),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade200,
-                    borderRadius: BorderRadius.circular(20),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
                   ),
-                  child: const Text(
+                  decoration: BoxDecoration(
+                    color: c.cardBg2,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Text(
                     '...',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.grey),
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: c.textMuted,
+                    ),
                   ),
                 ),
               ),
             ),
 
-          // Job info banner
           if (widget.jobTitle != null)
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, -2),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.amber.shade50,
-                      shape: BoxShape.circle,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: SevaCard(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: c.accentSoft,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        LucideIcons.briefcase,
+                        color: c.accent,
+                        size: 16,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.flash_on,
-                      color: Colors.amber.shade700,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.jobTitle!,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                            color: Color(0xFF1F2937),
-                          ),
-                        ),
-                        if (widget.jobBudget != null)
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            'Budget: ${widget.jobBudget}',
+                            widget.jobTitle!,
                             style: TextStyle(
-                              color: Colors.grey.shade600,
-                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                              color: c.textPrimary,
                             ),
                           ),
-                      ],
+                          if (widget.jobBudget != null)
+                            Text(
+                              'Budget: ${widget.jobBudget}',
+                              style: TextStyle(
+                                color: c.textSecondary,
+                                fontSize: 12,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
 
-          // Uploading indicator
           if (_isUploading)
             Container(
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-              color: Colors.grey.shade100,
-              child: const Row(
+              color: c.cardBg2,
+              child: Row(
                 children: [
                   SizedBox(
                     width: 16,
                     height: 16,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFD3410A)),
+                      color: c.accent,
                     ),
                   ),
-                  SizedBox(width: 12),
+                  const SizedBox(width: 12),
                   Text(
                     'Sending image...',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF1F2937),
+                      color: c.textPrimary,
                     ),
                   ),
                 ],
               ),
             ),
 
-          // Message input
+          // Message Input
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            color: Colors.white,
+            decoration: BoxDecoration(
+              color: c.cardBg,
+              border: Border(top: BorderSide(color: c.border, width: 1)),
+            ),
             child: SafeArea(
               top: false,
               child: Row(
                 children: [
                   IconButton(
-                    icon: Icon(Icons.attach_file, color: Colors.grey.shade600),
+                    icon: Icon(
+                      LucideIcons.paperclip,
+                      color: c.textSecondary,
+                      size: 20,
+                    ),
                     onPressed: _pickAndSendImage,
                   ),
                   Expanded(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3F4F6),
-                        borderRadius: BorderRadius.circular(25),
+                        color: c.cardBg2,
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.radiusControl,
+                        ),
+                        border: Border.all(color: c.border),
                       ),
                       child: TextField(
                         controller: _messageController,
+                        style: TextStyle(color: c.textPrimary, fontSize: 14),
                         decoration: InputDecoration(
                           hintText: 'Type a message...',
-                          hintStyle: TextStyle(color: Colors.grey.shade500),
+                          hintStyle: TextStyle(color: c.textMuted, fontSize: 14),
                           border: InputBorder.none,
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
                           disabledBorder: InputBorder.none,
                           errorBorder: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                          filled: false,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 11,
+                          ),
                         ),
-                        onChanged: (text) {
-                          // Could trigger typing indicator
-                        },
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  GestureDetector(
+                  SevaTapScale(
                     onTap: _sendMessage,
                     child: Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF2A9134),
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: c.accent,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
-                        Icons.send,
+                        LucideIcons.send,
                         color: Colors.white,
-                        size: 20,
+                        size: 18,
                       ),
                     ),
                   ),
@@ -494,21 +491,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  Widget _buildDateSeparator(String date) {
+  Widget _buildDateSeparator(SevaLinkColors c, String date) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 16),
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Center(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
-            color: Colors.grey.shade200,
-            borderRadius: BorderRadius.circular(12),
+            color: c.cardBg2,
+            borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+            border: Border.all(color: c.border),
           ),
           child: Text(
             date,
             style: TextStyle(
-              color: Colors.grey.shade600,
-              fontSize: 13,
+              color: c.textMuted,
+              fontSize: 12,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -517,10 +515,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  Widget _buildMessageBubble(ChatMessageModel message, bool isSent) {
+  Widget _buildMessageBubble(
+    SevaLinkColors c,
+    ChatMessageModel message,
+    bool isSent,
+  ) {
     final isImage = _isImageUrl(message.content);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Align(
         alignment: isSent ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
@@ -528,32 +530,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             maxWidth: MediaQuery.of(context).size.width * 0.75,
           ),
           padding: isImage
-              ? const EdgeInsets.all(8)
-              : const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              ? const EdgeInsets.all(6)
+              : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: isSent ? Colors.white : const Color(0xFFF5F0E8),
+            color: isSent ? c.accent : c.cardBg,
             borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(16),
-              topRight: const Radius.circular(16),
-              bottomLeft: isSent ? const Radius.circular(16) : const Radius.circular(4),
-              bottomRight: isSent ? const Radius.circular(4) : const Radius.circular(16),
+              topLeft: const Radius.circular(AppTheme.radiusCard),
+              topRight: const Radius.circular(AppTheme.radiusCard),
+              bottomLeft: Radius.circular(isSent ? AppTheme.radiusCard : 4),
+              bottomRight: Radius.circular(isSent ? 4 : AppTheme.radiusCard),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.04),
-                blurRadius: 4,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            border: isSent ? null : Border.all(color: c.border, width: 1),
           ),
           child: Column(
-            crossAxisAlignment: isSent ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+            crossAxisAlignment:
+                isSent ? CrossAxisAlignment.end : CrossAxisAlignment.start,
             children: [
               if (isImage)
                 GestureDetector(
                   onTap: () => _showFullscreenImage(message.content),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                     child: Image.network(
                       message.content,
                       fit: BoxFit.cover,
@@ -562,30 +559,41 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         return Container(
                           width: double.infinity,
                           height: 180,
-                          color: Colors.grey.shade100,
-                          child: const Center(
+                          color: c.cardBg2,
+                          child: Center(
                             child: CircularProgressIndicator(
                               strokeWidth: 2.5,
-                              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFFD3410A)),
+                              color: isSent ? Colors.white : c.accent,
                             ),
                           ),
                         );
                       },
                       errorBuilder: (context, error, stackTrace) {
                         return Container(
-                          padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade100,
-                            borderRadius: BorderRadius.circular(12),
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 20,
+                            horizontal: 14,
                           ),
-                          child: const Row(
+                          decoration: BoxDecoration(
+                            color: c.cardBg2,
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusControl,
+                            ),
+                          ),
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.broken_image_outlined, color: Colors.grey),
-                              SizedBox(width: 8),
+                              Icon(
+                                Icons.broken_image_outlined,
+                                color: c.textMuted,
+                              ),
+                              const SizedBox(width: 8),
                               Text(
                                 'Error loading image',
-                                style: TextStyle(color: Colors.grey, fontSize: 13),
+                                style: TextStyle(
+                                  color: c.textMuted,
+                                  fontSize: 13,
+                                ),
                               ),
                             ],
                           ),
@@ -597,9 +605,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               else
                 Text(
                   message.content,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
-                    color: Color(0xFF1F2937),
+                    color: isSent ? Colors.white : c.textPrimary,
                     height: 1.4,
                   ),
                 ),
@@ -608,7 +616,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 _formatTime(message.createdAt),
                 style: TextStyle(
                   fontSize: 11,
-                  color: Colors.grey.shade500,
+                  color: isSent
+                      ? Colors.white.withValues(alpha: 0.75)
+                      : c.textMuted,
                 ),
               ),
             ],

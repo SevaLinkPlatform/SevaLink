@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 
 class AppTheme {
@@ -48,7 +47,6 @@ class AppTheme {
   // ─── Light Warm Stone Ramp ───────────────────────────────────────────────
   static const Color _lightBg = Color(0xFFF7F6F3);
   static const Color _lightSurface = Color(0xFFFFFFFF);
-  static const Color _lightRaised = Color(0xFFF0EEE9);
   static const Color _lightText = Color(0xFF18181B);
   static const Color _lightSubtext = Color(0xFF52525B);
   static const Color _lightMuted = Color(0xFF71717A);

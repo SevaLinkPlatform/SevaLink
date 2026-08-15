@@ -363,7 +363,9 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
             children: [
               Icon(LucideIcons.checkCircle2, color: Colors.white, size: 18),
               SizedBox(width: 8),
-              Text('Profile updated successfully'),
+              Expanded(
+                child: Text('Profile updated successfully'),
+              ),
             ],
           ),
           backgroundColor: context.sevaColors.positive,
@@ -700,15 +702,19 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
                     ),
                     const SizedBox(width: 8),
                     Icon(Icons.star_rounded, color: c.warning, size: 16),
-                    Text(
-                      stats.rating > 0
-                          ? ' ${stats.rating.toStringAsFixed(1)}'
-                          : ' —',
-                      style: TextStyle(
-                        color: c.textPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: AppTheme.tabularFigures,
+                    Flexible(
+                      child: Text(
+                        stats.rating > 0
+                            ? ' ${stats.rating.toStringAsFixed(1)}'
+                            : ' —',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: c.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
                       ),
                     ),
                   ],
@@ -982,12 +988,16 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            skill,
-            style: TextStyle(
-              color: c.accent,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          Flexible(
+            child: Text(
+              skill,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: c.accent,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           if (_isEditing) ...[
@@ -1190,19 +1200,25 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'My reviews',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: c.textPrimary,
+              Expanded(
+                child: Text(
+                  'My reviews',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
+                  ),
                 ),
               ),
-              if (_myReviews.isNotEmpty)
+              if (_myReviews.isNotEmpty) ...[
+                const SizedBox(width: 8),
                 SevaStatusBadge(
                   label: '${_myReviews.length}',
                   tone: SevaStatusTone.accent,
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 14),
@@ -1281,9 +1297,13 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          dateLabel,
-                          style: TextStyle(fontSize: 11, color: c.textMuted),
+                        Flexible(
+                          child: Text(
+                            dateLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, color: c.textMuted),
+                          ),
                         ),
                       ],
                     ),

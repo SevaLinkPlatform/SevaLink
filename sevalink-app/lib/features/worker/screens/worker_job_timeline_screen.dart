@@ -377,26 +377,28 @@ class _WorkerJobTimelineScreenState
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('File complaint'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Describe the issue in detail. The admin panel will review it.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: context.sevaColors.textSecondary,
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Describe the issue in detail. The admin panel will review it.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: context.sevaColors.textSecondary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                maxLines: 4,
-                decoration: const InputDecoration(
-                  hintText: 'Describe issue here...',
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                    hintText: 'Describe issue here...',
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           actions: [
             TextButton(
@@ -895,17 +897,21 @@ class _WorkerJobTimelineScreenState
           ),
           const SizedBox(height: 12),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildConfirmationStatusRow(
-                c,
-                'Client confirmed',
-                clientConfirmed,
+              Expanded(
+                child: _buildConfirmationStatusRow(
+                  c,
+                  'Client confirmed',
+                  clientConfirmed,
+                ),
               ),
-              _buildConfirmationStatusRow(
-                c,
-                'Worker confirmed',
-                workerConfirmed,
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildConfirmationStatusRow(
+                  c,
+                  'Worker confirmed',
+                  workerConfirmed,
+                ),
               ),
             ],
           ),
@@ -927,12 +933,16 @@ class _WorkerJobTimelineScreenState
           size: 18,
         ),
         const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: c.textPrimary,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: c.textPrimary,
+            ),
           ),
         ),
       ],

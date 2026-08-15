@@ -178,15 +178,15 @@ class JobDetailsScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              if (job.isNew) ...[
+              if (job.isNew)
                 const SevaStatusBadge(
                   label: 'New',
                   tone: SevaStatusTone.accent,
                 ),
-                const SizedBox(width: 8),
-              ],
               SevaStatusBadge(
                 label: job.category,
                 tone: SevaStatusTone.neutral,
@@ -218,7 +218,9 @@ class JobDetailsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              _buildMetaPill(c, LucideIcons.clock, job.postedAt),
+              Flexible(
+                child: _buildMetaPill(c, LucideIcons.clock, job.postedAt),
+              ),
             ],
           ),
         ],
@@ -271,24 +273,26 @@ class JobDetailsScreen extends StatelessWidget {
             child: Icon(LucideIcons.wallet, color: c.accent, size: 20),
           ),
           const SizedBox(width: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Budget range',
-                style: TextStyle(color: c.textSecondary, fontSize: 12),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Rs. ${job.minBudget} - ${job.maxBudget}',
-                style: TextStyle(
-                  color: c.textPrimary,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: AppTheme.tabularFigures,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Budget range',
+                  style: TextStyle(color: c.textSecondary, fontSize: 12),
                 ),
-              ),
-            ],
+                const SizedBox(height: 2),
+                Text(
+                  'Rs. ${job.minBudget} - ${job.maxBudget}',
+                  style: TextStyle(
+                    color: c.textPrimary,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -346,20 +350,22 @@ class JobDetailsScreen extends StatelessWidget {
           child: Icon(icon, size: 16, color: c.textSecondary),
         ),
         const SizedBox(width: 12),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: TextStyle(fontSize: 12, color: c.textMuted)),
-            const SizedBox(height: 2),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: c.textPrimary,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: TextStyle(fontSize: 12, color: c.textMuted)),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: c.textPrimary,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -522,9 +528,14 @@ class _EmbeddedMapState extends State<_EmbeddedMap> {
             children: [
               Icon(LucideIcons.mapPinOff, color: c.textMuted, size: 28),
               const SizedBox(height: 8),
-              Text(
-                'Could not load map for ${widget.location}',
-                style: TextStyle(color: c.textSecondary, fontSize: 13),
+              Flexible(
+                child: Text(
+                  'Could not load map for ${widget.location}',
+                  style: TextStyle(color: c.textSecondary, fontSize: 13),
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),

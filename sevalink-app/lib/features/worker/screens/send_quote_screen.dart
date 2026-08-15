@@ -252,9 +252,13 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
               const SizedBox(width: 10),
               Icon(LucideIcons.clock, color: c.textMuted, size: 14),
               const SizedBox(width: 4),
-              Text(
-                widget.job.postedAt,
-                style: TextStyle(color: c.textSecondary, fontSize: 13),
+              Flexible(
+                child: Text(
+                  widget.job.postedAt,
+                  style: TextStyle(color: c.textSecondary, fontSize: 13),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),
@@ -355,9 +359,13 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
         children: [
           Icon(LucideIcons.info, size: 13, color: c.textMuted),
           const SizedBox(width: 5),
-          Text(
-            'Client budget: Rs. ${widget.job.minBudget} - Rs. ${widget.job.maxBudget}',
-            style: TextStyle(fontSize: 12, color: c.textMuted),
+          Expanded(
+            child: Text(
+              'Client budget: Rs. ${widget.job.minBudget} - Rs. ${widget.job.maxBudget}',
+              style: TextStyle(fontSize: 12, color: c.textMuted),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
@@ -365,27 +373,26 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
   }
 
   Widget _buildTimelineRow(SevaLinkColors c) {
-    return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: TextFormField(
-            controller: _timelineController,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: c.textPrimary,
-              fontFeatures: AppTheme.tabularFigures,
-            ),
-            decoration: _fieldDecoration(c, 'e.g. 3'),
-            validator: (val) {
-              if (val == null || val.isEmpty) return 'Required';
-              return null;
-            },
+        TextFormField(
+          controller: _timelineController,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: c.textPrimary,
+            fontFeatures: AppTheme.tabularFigures,
           ),
+          decoration: _fieldDecoration(c, 'e.g. 3'),
+          validator: (val) {
+            if (val == null || val.isEmpty) return 'Required';
+            return null;
+          },
         ),
-        const SizedBox(width: 10),
+        const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
@@ -396,23 +403,30 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
           child: Row(
             children: List.generate(_timelineUnits.length, (i) {
               final selected = _selectedTimeline == i;
-              return SevaTapScale(
-                onTap: () => setState(() => _selectedTimeline = i),
-                child: AnimatedContainer(
-                  duration: SevaMotion.fast,
-                  curve: SevaMotion.easeOut,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: selected ? c.accent : Colors.transparent,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusTag),
-                  ),
-                  child: Text(
-                    _timelineUnits[i],
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: selected ? Colors.white : c.textSecondary,
+              return Expanded(
+                child: SevaTapScale(
+                  onTap: () => setState(() => _selectedTimeline = i),
+                  child: AnimatedContainer(
+                    duration: SevaMotion.fast,
+                    curve: SevaMotion.easeOut,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: selected ? c.accent : Colors.transparent,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      _timelineUnits[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: selected ? Colors.white : c.textSecondary,
+                      ),
                     ),
                   ),
                 ),
@@ -528,11 +542,13 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
     return Scaffold(
       backgroundColor: c.bodyBg,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
               Container(
                 width: 88,
                 height: 88,
@@ -591,7 +607,8 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
                 variant: SevaButtonVariant.ghost,
                 onPressed: () => context.go('/worker/home'),
               ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -618,21 +635,23 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
             child: Icon(icon, color: c.accent, size: 18),
           ),
           const SizedBox(width: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: TextStyle(fontSize: 12, color: c.textMuted)),
-              const SizedBox(height: 2),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: c.textPrimary,
-                  fontFeatures: AppTheme.tabularFigures,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: TextStyle(fontSize: 12, color: c.textMuted)),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

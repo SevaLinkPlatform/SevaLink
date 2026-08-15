@@ -154,20 +154,26 @@ class _HomeContent extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Available jobs',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                      color: c.textPrimary,
-                      letterSpacing: -0.2,
+                  Expanded(
+                    child: Text(
+                      'Available jobs',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                        letterSpacing: -0.2,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  if (!isLoading && newCount > 0)
+                  if (!isLoading && newCount > 0) ...[
+                    const SizedBox(width: 8),
                     SevaStatusBadge(
                       label: '$newCount new',
                       tone: SevaStatusTone.accent,
                     ),
+                  ],
                 ],
               ),
             ),
@@ -402,46 +408,55 @@ class _Header extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              SevaTapScale(
-                onTap: () async {
-                  await ref
-                      .read(workerFeedProvider.notifier)
-                      .updateAvailability(!stats.isAvailable);
-                },
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: stats.isAvailable ? c.positiveBg : c.cardBg2,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                    border: Border.all(
-                      color: stats.isAvailable
-                          ? c.positive.withValues(alpha: 0.35)
-                          : c.border,
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+                ),
+                child: SevaTapScale(
+                  onTap: () async {
+                    await ref
+                        .read(workerFeedProvider.notifier)
+                        .updateAvailability(!stats.isAvailable);
+                  },
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: stats.isAvailable ? c.positiveBg : c.cardBg2,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                      border: Border.all(
+                        color: stats.isAvailable
+                            ? c.positive.withValues(alpha: 0.35)
+                            : c.border,
+                      ),
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: stats.isAvailable ? c.positive : c.textMuted,
-                          shape: BoxShape.circle,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: stats.isAvailable ? c.positive : c.textMuted,
+                            shape: BoxShape.circle,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 7),
-                      Text(
-                        stats.isAvailable ? 'Available' : 'Busy',
-                        style: TextStyle(
-                          color:
-                              stats.isAvailable ? c.positive : c.textSecondary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                        const SizedBox(width: 7),
+                        Flexible(
+                          child: Text(
+                            stats.isAvailable ? 'Available' : 'Busy',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color:
+                                  stats.isAvailable ? c.positive : c.textSecondary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -759,28 +774,47 @@ class _JobCard extends StatelessWidget {
                           ? ' (${job.distanceKm!.toStringAsFixed(1)} km)'
                           : ''),
                   style: TextStyle(color: c.textSecondary, fontSize: 12),
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(width: 8),
-              Icon(LucideIcons.clock, size: 14, color: c.textMuted),
-              const SizedBox(width: 4),
-              Text(
-                job.postedAt,
-                style: TextStyle(color: c.textSecondary, fontSize: 12),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.35,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.clock, size: 14, color: c.textMuted),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        job.postedAt,
+                        style: TextStyle(color: c.textSecondary, fontSize: 12),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           Row(
             children: [
-              Text(
-                'Rs. ${job.minBudget} - ${job.maxBudget}',
-                style: TextStyle(
-                  color: c.textPrimary,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  fontFeatures: AppTheme.tabularFigures,
+              Expanded(
+                child: Text(
+                  'Rs. ${job.minBudget} - ${job.maxBudget}',
+                  style: TextStyle(
+                    color: c.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],

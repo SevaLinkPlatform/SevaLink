@@ -247,7 +247,7 @@ class _WorkerOnboardingScreenState
                 crossAxisCount: 2,
                 crossAxisSpacing: 14,
                 mainAxisSpacing: 14,
-                childAspectRatio: 1.15,
+                mainAxisExtent: 128,
               ),
               itemCount: _categories.length,
               itemBuilder: (context, index) {
@@ -291,12 +291,18 @@ class _WorkerOnboardingScreenState
                           ),
                         ),
                         const SizedBox(height: 10),
-                        Text(
-                          cat['name'] as String,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: isSelected ? c.accent : c.textPrimary,
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Text(
+                            cat['name'] as String,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: isSelected ? c.accent : c.textPrimary,
+                            ),
                           ),
                         ),
                       ],

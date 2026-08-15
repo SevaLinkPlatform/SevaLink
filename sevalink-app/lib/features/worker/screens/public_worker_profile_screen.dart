@@ -177,11 +177,15 @@ class _PublicWorkerProfileScreenState
                                     fontFeatures: AppTheme.tabularFigures,
                                   ),
                                 ),
-                                Text(
-                                  ' ($totalJobs reviews)',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: c.textSecondary,
+                                Flexible(
+                                  child: Text(
+                                    ' ($totalJobs reviews)',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: c.textSecondary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                               ],
@@ -313,9 +317,13 @@ class _PublicWorkerProfileScreenState
                   children: [
                     Icon(LucideIcons.mail, color: c.accent, size: 17),
                     const SizedBox(width: 10),
-                    Text(
-                      email,
-                      style: TextStyle(fontSize: 14, color: c.textSecondary),
+                    Expanded(
+                      child: Text(
+                        email,
+                        style: TextStyle(fontSize: 14, color: c.textSecondary),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ),
@@ -579,9 +587,13 @@ class _PublicWorkerProfileScreenState
                             ),
                           ),
                           const SizedBox(width: 6),
-                          Text(
-                            dateLabel,
-                            style: TextStyle(fontSize: 11, color: c.textMuted),
+                          Flexible(
+                            child: Text(
+                              dateLabel,
+                              style: TextStyle(fontSize: 11, color: c.textMuted),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ],
                       ),

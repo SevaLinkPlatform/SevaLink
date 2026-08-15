@@ -122,5 +122,76 @@ void main() {
       await tester.pumpAndSettle();
       expect(retried, isTrue);
     });
+
+    testWidgets('Shared widgets do not overflow on 320px width at 1.35x text scale', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 640),
+              textScaler: TextScaler.linear(1.35),
+            ),
+            child: Scaffold(
+              appBar: const SevaAppBar(
+                title: 'Very long screen title that should truncate cleanly',
+                subtitle: 'Long location subtitle in Colombo District, Sri Lanka',
+                showBack: true,
+              ),
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SevaButton(
+                            label: 'Message worker now',
+                            icon: LucideIcons.messageSquare,
+                            onPressed: () {},
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: SevaButton(
+                            label: 'View quote details',
+                            variant: SevaButtonVariant.secondary,
+                            onPressed: () {},
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Flexible(
+                          child: SevaStatusBadge(
+                            label: 'Extremely long trade category status label',
+                            tone: SevaStatusTone.positive,
+                            icon: LucideIcons.checkCircle,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              bottomNavigationBar: SevaBottomNavBar.worker(
+                currentIndex: 1,
+                onTap: (_) {},
+                unreadChat: 12,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
   });
 }

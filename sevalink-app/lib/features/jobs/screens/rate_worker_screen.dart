@@ -203,7 +203,13 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
             children: [
               Icon(LucideIcons.checkCircle2, color: Colors.white, size: 18),
               SizedBox(width: 8),
-              Text('Review submitted'),
+              Flexible(
+                child: Text(
+                  'Review submitted',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           backgroundColor: c.positive,
@@ -444,18 +450,26 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
               children: [
                 Row(
                   children: [
-                    Text(
-                      'Add photos',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: c.textPrimary,
+                    Flexible(
+                      child: Text(
+                        'Add photos',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      '(optional, up to 5)',
-                      style: TextStyle(fontSize: 12, color: c.textMuted),
+                    Flexible(
+                      child: Text(
+                        '(optional, up to 5)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: c.textMuted),
+                      ),
                     ),
                   ],
                 ),

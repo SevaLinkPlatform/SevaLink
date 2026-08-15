@@ -293,25 +293,34 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                jobsAsync.when(
-                  data: (jobs) => Text(
-                    '${jobs.length} job${jobs.length == 1 ? '' : 's'}',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: c.textSecondary,
-                      fontFeatures: AppTheme.tabularFigures,
+                Expanded(
+                  child: jobsAsync.when(
+                    data: (jobs) => Text(
+                      '${jobs.length} job${jobs.length == 1 ? '' : 's'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: c.textSecondary,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                    loading: () => Text(
+                      'Loading...',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, color: c.textMuted),
+                    ),
+                    error: (_, _) => Text(
+                      '0 jobs',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 14, color: c.textMuted),
                     ),
                   ),
-                  loading: () => Text(
-                    'Loading...',
-                    style: TextStyle(fontSize: 14, color: c.textMuted),
-                  ),
-                  error: (_, _) => Text(
-                    '0 jobs',
-                    style: TextStyle(fontSize: 14, color: c.textMuted),
-                  ),
                 ),
+                const SizedBox(width: 12),
                 SevaTapScale(
                   onTap: _refreshJobs,
                   child: Text(
@@ -578,13 +587,17 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
             Divider(color: c.divider, height: 1),
             const SizedBox(height: 12),
             Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Expanded(
+                  flex: 3,
                   child: Text(
                     (budgetMin != null || budgetMax != null)
                         ? 'Rs. ${_formatBudget(budgetMin ?? 0)} - Rs. ${_formatBudget(budgetMax ?? budgetMin ?? 0)}'
                         : 'Budget flexible',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: c.accent,
                       fontSize: 13,
@@ -593,43 +606,61 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
                     ),
                   ),
                 ),
-                if (timeAgoText.isNotEmpty) ...[
-                  Text(
-                    timeAgoText,
-                    style: TextStyle(
-                      color: c.textMuted,
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                GestureDetector(
-                  onTap: () {
-                    if (job['id'] != null) {
-                      context.push(
-                        '/client/jobs/${job['id']}/quotes',
-                        extra: job,
-                      );
-                    }
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: c.accentSoft,
-                      borderRadius: BorderRadius.circular(AppTheme.radiusTag),
-                    ),
-                    child: Text(
-                      '$quoteCount quote${quoteCount == 1 ? '' : 's'}',
-                      style: TextStyle(
-                        color: c.accent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: AppTheme.tabularFigures,
+                const SizedBox(width: 8),
+                Flexible(
+                  flex: 2,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (timeAgoText.isNotEmpty) ...[
+                        Flexible(
+                          child: Text(
+                            timeAgoText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: c.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Flexible(
+                        child: GestureDetector(
+                          onTap: () {
+                            if (job['id'] != null) {
+                              context.push(
+                                '/client/jobs/${job['id']}/quotes',
+                                extra: job,
+                              );
+                            }
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.accentSoft,
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.radiusTag),
+                            ),
+                            child: Text(
+                              '$quoteCount quote${quoteCount == 1 ? '' : 's'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: c.accent,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: AppTheme.tabularFigures,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ],

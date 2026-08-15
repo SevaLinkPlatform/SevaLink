@@ -162,11 +162,15 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                                     fontFeatures: AppTheme.tabularFigures,
                                   ),
                                 ),
-                                Text(
-                                  ' (${quote.workerReviewCount} reviews)',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: c.textMuted,
+                                Flexible(
+                                  child: Text(
+                                    ' (${quote.workerReviewCount} reviews)',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: c.textMuted,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -213,11 +217,15 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                           color: c.textPrimary,
                         ),
                       ),
-                      Text(
-                        '${quote.workerExperienceYears} years',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: c.textSecondary,
+                      Flexible(
+                        child: Text(
+                          '${quote.workerExperienceYears} years',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: c.textSecondary,
+                          ),
                         ),
                       ),
                     ],
@@ -240,12 +248,16 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                             color: c.textPrimary,
                           ),
                         ),
-                        Text(
-                          '${quote.workerTotalJobs}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: c.textSecondary,
-                            fontFeatures: AppTheme.tabularFigures,
+                        Flexible(
+                          child: Text(
+                            '${quote.workerTotalJobs}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: c.textSecondary,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
                           ),
                         ),
                       ],
@@ -346,12 +358,16 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                     children: [
                       Icon(LucideIcons.clock, color: c.accent, size: 15),
                       const SizedBox(width: 6),
-                      Text(
-                        'Estimated time: ${quote.eta}',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: c.textSecondary,
-                          fontWeight: FontWeight.w500,
+                      Flexible(
+                        child: Text(
+                          'Estimated time: ${quote.eta}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: c.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
@@ -384,26 +400,28 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Completion time',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: c.textMuted,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Completion time',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textMuted,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            quote.eta,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: c.textPrimary,
+                            const SizedBox(height: 2),
+                            Text(
+                              quote.eta,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),

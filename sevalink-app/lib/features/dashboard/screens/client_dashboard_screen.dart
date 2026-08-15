@@ -389,8 +389,11 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
             SevaTapScale(
               onTap: () => _openSearch(),
               child: Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: c.cardBg2,
                   borderRadius: BorderRadius.circular(AppTheme.radiusControl),
@@ -400,12 +403,16 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
                   children: [
                     Icon(LucideIcons.search, color: c.textMuted, size: 18),
                     const SizedBox(width: 10),
-                    Text(
-                      'Search for services or workers...',
-                      style: TextStyle(
-                        color: c.textMuted,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w400,
+                    Expanded(
+                      child: Text(
+                        'Search for services or workers...',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: c.textMuted,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
                     ),
                   ],
@@ -537,7 +544,7 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
             shrinkWrap: true,
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 4,
-              childAspectRatio: 0.78,
+              mainAxisExtent: 96,
               crossAxisSpacing: 10,
               mainAxisSpacing: 14,
             ),
@@ -597,15 +604,20 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text(
-                'Top rated workers',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: c.textPrimary,
-                  letterSpacing: -0.2,
+              Expanded(
+                child: Text(
+                  'Top rated workers',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               TextButton(
                 onPressed: () => _openSearch(),
                 style: TextButton.styleFrom(
@@ -750,14 +762,19 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          worker.profession,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: c.textSecondary,
-                            fontWeight: FontWeight.w400,
+                        Expanded(
+                          child: Text(
+                            worker.profession,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: c.textSecondary,
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           'per hour',
                           style: TextStyle(
@@ -769,37 +786,55 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
                     ),
                     const SizedBox(height: 10),
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Icon(
-                          LucideIcons.star,
-                          color: c.warning,
-                          size: 15,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          worker.rating.toStringAsFixed(1),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                            color: c.textPrimary,
-                            fontFeatures: AppTheme.tabularFigures,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '(${worker.reviewCount})',
-                          style: TextStyle(
-                            color: c.textMuted,
-                            fontSize: 13,
-                            fontFeatures: AppTheme.tabularFigures,
+                        Flexible(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                LucideIcons.star,
+                                color: c.warning,
+                                size: 15,
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  worker.rating.toStringAsFixed(1),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                    color: c.textPrimary,
+                                    fontFeatures: AppTheme.tabularFigures,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  '(${worker.reviewCount})',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: c.textMuted,
+                                    fontSize: 13,
+                                    fontFeatures: AppTheme.tabularFigures,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         if (worker.isVerified) ...[
-                          const Spacer(),
-                          const SevaStatusBadge(
-                            label: 'Verified',
-                            tone: SevaStatusTone.positive,
-                            icon: LucideIcons.shieldCheck,
+                          const SizedBox(width: 8),
+                          const Flexible(
+                            child: SevaStatusBadge(
+                              label: 'Verified',
+                              tone: SevaStatusTone.positive,
+                              icon: LucideIcons.shieldCheck,
+                            ),
                           ),
                         ],
                       ],

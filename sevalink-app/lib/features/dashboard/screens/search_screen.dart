@@ -716,45 +716,59 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         : '$shown of $total results';
 
     return Container(
+      width: double.infinity,
       color: c.cardBg,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Row(
         children: [
-          _ActionPill(
-            icon: LucideIcons.slidersHorizontal,
-            label: 'Filters',
-            isActive: _activePanel == _ActivePanel.filters,
-            onTap: () {
-              _focusNode.unfocus();
-              setState(() {
-                _activePanel = _activePanel == _ActivePanel.filters
-                    ? _ActivePanel.none
-                    : _ActivePanel.filters;
-              });
-            },
+          Expanded(
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _ActionPill(
+                  icon: LucideIcons.slidersHorizontal,
+                  label: 'Filters',
+                  isActive: _activePanel == _ActivePanel.filters,
+                  onTap: () {
+                    _focusNode.unfocus();
+                    setState(() {
+                      _activePanel = _activePanel == _ActivePanel.filters
+                          ? _ActivePanel.none
+                          : _ActivePanel.filters;
+                    });
+                  },
+                ),
+                _ActionPill(
+                  icon: LucideIcons.arrowUpDown,
+                  label: _sortOption.shortLabel,
+                  isActive: _activePanel == _ActivePanel.sort,
+                  onTap: () {
+                    _focusNode.unfocus();
+                    setState(() {
+                      _activePanel = _activePanel == _ActivePanel.sort
+                          ? _ActivePanel.none
+                          : _ActivePanel.sort;
+                    });
+                  },
+                ),
+              ],
+            ),
           ),
-          const SizedBox(width: 10),
-          _ActionPill(
-            icon: LucideIcons.arrowUpDown,
-            label: _sortOption.shortLabel,
-            isActive: _activePanel == _ActivePanel.sort,
-            onTap: () {
-              _focusNode.unfocus();
-              setState(() {
-                _activePanel = _activePanel == _ActivePanel.sort
-                    ? _ActivePanel.none
-                    : _ActivePanel.sort;
-              });
-            },
-          ),
-          const Spacer(),
-          Text(
-            countText,
-            style: TextStyle(
-              fontSize: 13,
-              color: c.textMuted,
-              fontWeight: FontWeight.w500,
-              fontFeatures: AppTheme.tabularFigures,
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 120),
+            child: Text(
+              countText,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                color: c.textMuted,
+                fontWeight: FontWeight.w500,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
             ),
           ),
         ],
@@ -770,27 +784,31 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       letterSpacing: 0,
     );
 
-    return Container(
-      color: c.cardBg,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Category', style: labelStyle),
-          const SizedBox(height: 10),
-          _buildCategoryChipsInline(c),
-          const SizedBox(height: 16),
-          Text('Minimum rating', style: labelStyle),
-          const SizedBox(height: 10),
-          _buildRatingRowInline(c),
-          const SizedBox(height: 16),
-          Text('Hourly rate', style: labelStyle),
-          const SizedBox(height: 10),
-          _buildPriceGridInline(c),
-          const SizedBox(height: 16),
-          _buildTogglePillsInline(c),
-          const SizedBox(height: 4),
-        ],
+    return Flexible(
+      child: SingleChildScrollView(
+        child: Container(
+          color: c.cardBg,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Category', style: labelStyle),
+              const SizedBox(height: 10),
+              _buildCategoryChipsInline(c),
+              const SizedBox(height: 16),
+              Text('Minimum rating', style: labelStyle),
+              const SizedBox(height: 10),
+              _buildRatingRowInline(c),
+              const SizedBox(height: 16),
+              Text('Hourly rate', style: labelStyle),
+              const SizedBox(height: 10),
+              _buildPriceGridInline(c),
+              const SizedBox(height: 16),
+              _buildTogglePillsInline(c),
+              const SizedBox(height: 4),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -881,50 +899,49 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildRatingRowInline(SevaLinkColors c) {
-    return Row(
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: _MinRating.values.map((r) {
         final active = _minRating == r;
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: GestureDetector(
-            onTap: () {
-              setState(() {
-                _minRating = r;
-              });
-            },
-            child: AnimatedContainer(
-              duration: SevaMotion.fast,
-              curve: SevaMotion.easeOut,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: active ? c.accent : c.cardBg,
-                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                border: Border.all(
-                  color: active ? c.accent : c.border,
-                  width: 1,
-                ),
+        return GestureDetector(
+          onTap: () {
+            setState(() {
+              _minRating = r;
+            });
+          },
+          child: AnimatedContainer(
+            duration: SevaMotion.fast,
+            curve: SevaMotion.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: active ? c.accent : c.cardBg,
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              border: Border.all(
+                color: active ? c.accent : c.border,
+                width: 1,
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (r != _MinRating.all) ...[
-                    Icon(
-                      LucideIcons.star,
-                      size: 13,
-                      color: active ? Colors.white : c.warning,
-                    ),
-                    const SizedBox(width: 4),
-                  ],
-                  Text(
-                    r.label,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: active ? Colors.white : c.textPrimary,
-                    ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (r != _MinRating.all) ...[
+                  Icon(
+                    LucideIcons.star,
+                    size: 13,
+                    color: active ? Colors.white : c.warning,
                   ),
+                  const SizedBox(width: 4),
                 ],
-              ),
+                Text(
+                  r.label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: active ? Colors.white : c.textPrimary,
+                  ),
+                ),
+              ],
             ),
           ),
         );
@@ -966,7 +983,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       child: AnimatedContainer(
         duration: SevaMotion.fast,
         curve: SevaMotion.easeOut,
-        height: 42,
+        constraints: const BoxConstraints(minHeight: 42),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: active ? c.accent : c.cardBg,
@@ -978,6 +996,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ),
         child: Text(
           band.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13,
@@ -1036,8 +1056,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       child: AnimatedContainer(
         duration: SevaMotion.fast,
         curve: SevaMotion.easeOut,
-        height: 42,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        constraints: const BoxConstraints(minHeight: 42),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: active ? c.accent : c.cardBg,
           borderRadius: BorderRadius.circular(AppTheme.radiusControl),
@@ -1055,12 +1075,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               color: active ? Colors.white : c.textSecondary,
             ),
             const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: active ? Colors.white : c.textPrimary,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: active ? Colors.white : c.textPrimary,
+                ),
               ),
             ),
           ],
@@ -1070,35 +1094,39 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildSortPanel(SevaLinkColors c) {
-    return Container(
-      color: c.cardBg,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Column(
-        children: [
-          Row(
+    return Flexible(
+      child: SingleChildScrollView(
+        child: Container(
+          color: c.cardBg,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Column(
             children: [
-              Expanded(child: _sortChipInline(c, _SortOption.relevant)),
-              const SizedBox(width: 10),
-              Expanded(child: _sortChipInline(c, _SortOption.ratingHigh)),
+              Row(
+                children: [
+                  Expanded(child: _sortChipInline(c, _SortOption.relevant)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _sortChipInline(c, _SortOption.ratingHigh)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: _sortChipInline(c, _SortOption.mostReviews)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _sortChipInline(c, _SortOption.priceLow)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(child: _sortChipInline(c, _SortOption.priceHigh)),
+                  const SizedBox(width: 10),
+                  Expanded(child: _sortChipInline(c, _SortOption.mostExperienced)),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(child: _sortChipInline(c, _SortOption.mostReviews)),
-              const SizedBox(width: 10),
-              Expanded(child: _sortChipInline(c, _SortOption.priceLow)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(child: _sortChipInline(c, _SortOption.priceHigh)),
-              const SizedBox(width: 10),
-              Expanded(child: _sortChipInline(c, _SortOption.mostExperienced)),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1114,7 +1142,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       child: AnimatedContainer(
         duration: SevaMotion.fast,
         curve: SevaMotion.easeOut,
-        height: 44,
+        constraints: const BoxConstraints(minHeight: 42),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: active ? c.accent : c.cardBg2,
@@ -1126,6 +1155,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         ),
         child: Text(
           opt.label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 13,
@@ -1271,123 +1302,131 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 32),
         child: SafeArea(
           top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: c.border,
-                    borderRadius: BorderRadius.circular(2),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: c.border,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                children: [
-                  SevaAvatar(
-                    imageUrl: worker.imageUrl,
-                    name: worker.name,
-                    radius: 32,
-                    verified: worker.isVerified,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          worker.name,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          worker.profession,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: c.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Icon(LucideIcons.star, color: c.warning, size: 15),
-                            const SizedBox(width: 4),
-                            Text(
-                              worker.rating.toStringAsFixed(1),
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: c.textPrimary,
-                              ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    SevaAvatar(
+                      imageUrl: worker.imageUrl,
+                      name: worker.name,
+                      radius: 32,
+                      verified: worker.isVerified,
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            worker.name,
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: c.textPrimary,
                             ),
-                            if (worker.isVerified) ...[
-                              const SizedBox(width: 10),
-                              const SevaStatusBadge(
-                                label: 'Verified',
-                                tone: SevaStatusTone.positive,
-                                icon: LucideIcons.shieldCheck,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            worker.profession,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: c.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Icon(LucideIcons.star, color: c.warning, size: 15),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  worker.rating.toStringAsFixed(1),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textPrimary,
+                                  ),
+                                ),
                               ),
+                              if (worker.isVerified) ...[
+                                const SizedBox(width: 10),
+                                const Flexible(
+                                  child: SevaStatusBadge(
+                                    label: 'Verified',
+                                    tone: SevaStatusTone.positive,
+                                    icon: LucideIcons.shieldCheck,
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-              Divider(color: c.divider, height: 1),
-              const SizedBox(height: 16),
-              _detailRow(c, LucideIcons.mapPin, 'Location', worker.location),
-              const SizedBox(height: 12),
-              _detailRow(
-                c,
-                LucideIcons.briefcase,
-                'Experience',
-                '${worker.experienceYears} years',
-              ),
-              const SizedBox(height: 12),
-              _detailRow(
-                c,
-                LucideIcons.creditCard,
-                'Hourly rate',
-                'Rs. ${worker.hourlyRate} / hour',
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(
-                    child: SevaButton(
-                      label: 'Close',
-                      variant: SevaButtonVariant.secondary,
-                      onPressed: () => Navigator.pop(context),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Divider(color: c.divider, height: 1),
+                const SizedBox(height: 16),
+                _detailRow(c, LucideIcons.mapPin, 'Location', worker.location),
+                const SizedBox(height: 12),
+                _detailRow(
+                  c,
+                  LucideIcons.briefcase,
+                  'Experience',
+                  '${worker.experienceYears} years',
+                ),
+                const SizedBox(height: 12),
+                _detailRow(
+                  c,
+                  LucideIcons.creditCard,
+                  'Hourly rate',
+                  'Rs. ${worker.hourlyRate} / hour',
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SevaButton(
+                        label: 'Close',
+                        variant: SevaButtonVariant.secondary,
+                        onPressed: () => Navigator.pop(context),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SevaButton(
-                      label: 'Message',
-                      icon: LucideIcons.messageSquare,
-                      onPressed: () {
-                        Navigator.pop(context);
-                        context.push(
-                          '/client/chat/${worker.id}',
-                          extra: {'name': worker.name},
-                        );
-                      },
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SevaButton(
+                        label: 'Message',
+                        icon: LucideIcons.messageSquare,
+                        onPressed: () {
+                          Navigator.pop(context);
+                          context.push(
+                            '/client/chat/${worker.id}',
+                            extra: {'name': worker.name},
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1523,12 +1562,16 @@ class _ActionPill extends StatelessWidget {
               size: 15,
             ),
             const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: isActive ? Colors.white : c.textPrimary,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: isActive ? Colors.white : c.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
           ],

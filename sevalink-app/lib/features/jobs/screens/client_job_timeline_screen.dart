@@ -321,28 +321,30 @@ class _ClientJobTimelineScreenState
       builder: (ctx) => AlertDialog(
         backgroundColor: c.cardBg,
         title: Text('File complaint', style: TextStyle(color: c.textPrimary)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Your complaint will be reviewed by the admin team.',
-              style: TextStyle(fontSize: 13, color: c.textSecondary),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              maxLines: 4,
-              style: TextStyle(color: c.textPrimary),
-              decoration: InputDecoration(
-                hintText: 'Describe the issue in detail...',
-                hintStyle: TextStyle(color: c.textMuted),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Your complaint will be reviewed by the admin team.',
+                style: TextStyle(fontSize: 13, color: c.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                maxLines: 4,
+                style: TextStyle(color: c.textPrimary),
+                decoration: InputDecoration(
+                  hintText: 'Describe the issue in detail...',
+                  hintStyle: TextStyle(color: c.textMuted),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -834,17 +836,21 @@ class _ClientJobTimelineScreenState
           ),
           const SizedBox(height: 12),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildConfirmationStatusRow(
-                c,
-                'Client confirmed',
-                clientConfirmed,
+              Expanded(
+                child: _buildConfirmationStatusRow(
+                  c,
+                  'Client confirmed',
+                  clientConfirmed,
+                ),
               ),
-              _buildConfirmationStatusRow(
-                c,
-                'Worker confirmed',
-                workerConfirmed,
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildConfirmationStatusRow(
+                  c,
+                  'Worker confirmed',
+                  workerConfirmed,
+                ),
               ),
             ],
           ),
@@ -866,12 +872,16 @@ class _ClientJobTimelineScreenState
           size: 18,
         ),
         const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: c.textPrimary,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: c.textPrimary,
+            ),
           ),
         ),
       ],

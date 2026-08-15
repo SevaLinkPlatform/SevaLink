@@ -187,39 +187,54 @@ class QuotesReceivedScreen extends ConsumerWidget {
             if (timeAgo.isNotEmpty || hasBudget) ...[
               const SizedBox(height: 14),
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  if (timeAgo.isNotEmpty) ...[
-                    Icon(LucideIcons.clock, color: c.textMuted, size: 14),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Posted $timeAgo',
-                      style: TextStyle(
-                        color: c.textMuted,
-                        fontSize: 12,
+                  if (timeAgo.isNotEmpty)
+                    Flexible(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(LucideIcons.clock, color: c.textMuted, size: 14),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'Posted $timeAgo',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: c.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                  const Spacer(),
+                  if (timeAgo.isNotEmpty && hasBudget)
+                    const SizedBox(width: 8),
                   if (hasBudget)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: c.accentSoft,
-                        borderRadius: BorderRadius.circular(
-                          AppTheme.radiusTag,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
                         ),
-                      ),
-                      child: Text(
-                        'Rs. ${_formatBudget(budgetMin ?? 0)} - ${_formatBudget(budgetMax ?? budgetMin ?? 0)}',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: c.accent,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          fontFeatures: AppTheme.tabularFigures,
+                        decoration: BoxDecoration(
+                          color: c.accentSoft,
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusTag,
+                          ),
+                        ),
+                        child: Text(
+                          'Rs. ${_formatBudget(budgetMin ?? 0)} - ${_formatBudget(budgetMax ?? budgetMin ?? 0)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: c.accent,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
                         ),
                       ),
                     ),
@@ -287,11 +302,15 @@ class QuotesReceivedScreen extends ConsumerWidget {
                               fontFeatures: AppTheme.tabularFigures,
                             ),
                           ),
-                          Text(
-                            ' (${quote.workerReviewCount})',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: c.textMuted,
+                          Flexible(
+                            child: Text(
+                              ' (${quote.workerReviewCount})',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: c.textMuted,
+                              ),
                             ),
                           ),
                         ],
@@ -334,11 +353,15 @@ class QuotesReceivedScreen extends ConsumerWidget {
               children: [
                 Icon(LucideIcons.clock, color: c.textMuted, size: 15),
                 const SizedBox(width: 6),
-                Text(
-                  'Estimated time: ${quote.eta}',
-                  style: TextStyle(
-                    color: c.textSecondary,
-                    fontSize: 13,
+                Expanded(
+                  child: Text(
+                    'Estimated time: ${quote.eta}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: c.textSecondary,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ],

@@ -97,42 +97,48 @@ class NotificationsDrawer extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Text(
-                        'Notifications',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                          color: c.textPrimary,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      if (notificationState.unreadCount > 0) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: c.accentSoft,
-                            borderRadius: BorderRadius.circular(
-                              AppTheme.radiusTag,
-                            ),
-                          ),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
                           child: Text(
-                            '${notificationState.unreadCount}',
+                            'Notifications',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: c.accent,
-                              fontSize: 12,
+                              fontSize: 20,
                               fontWeight: FontWeight.w600,
-                              fontFeatures: AppTheme.tabularFigures,
+                              color: c.textPrimary,
+                              letterSpacing: -0.2,
                             ),
                           ),
                         ),
+                        if (notificationState.unreadCount > 0) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.accentSoft,
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.radiusTag,
+                              ),
+                            ),
+                            child: Text(
+                              '${notificationState.unreadCount}',
+                              style: TextStyle(
+                                color: c.accent,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: AppTheme.tabularFigures,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,

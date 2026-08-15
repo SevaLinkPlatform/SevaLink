@@ -88,6 +88,7 @@ class SevaBottomNavBar extends StatelessWidget {
                   splashColor: c.accentSoft,
                   highlightColor: Colors.transparent,
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       AnimatedContainer(

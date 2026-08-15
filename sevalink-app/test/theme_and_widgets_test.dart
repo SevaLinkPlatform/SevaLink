@@ -192,6 +192,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(SevaBottomNavBar)).height, lessThan(100));
     });
   });
 }

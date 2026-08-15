@@ -12,80 +12,99 @@ class RoleSelectionScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: c.bodyBg,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Spacer(),
-              Text(
-                'Get started with SevaLink',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  color: c.textPrimary,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Choose how you want to continue',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: c.textSecondary,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 48),
-              _RoleCard(
-                icon: LucideIcons.users,
-                iconColor: c.accent,
-                iconBgColor: c.accentSoft,
-                title: "I'm a Client",
-                subtitle: 'Looking for skilled workers',
-                onTap: () => context.push('/auth/signup?role=CLIENT'),
-              ),
-              const SizedBox(height: 16),
-              _RoleCard(
-                icon: LucideIcons.briefcase,
-                iconColor: c.accent,
-                iconBgColor: c.accentSoft,
-                title: "I'm a Worker",
-                subtitle: 'Offering my services',
-                onTap: () => context.push('/auth/signup?role=WORKER'),
-              ),
-              const Spacer(),
-              Text(
-                'By continuing, you agree to our Terms of Service and\nPrivacy Policy',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: c.textSecondary,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    "Already have an account? ",
-                    style: TextStyle(color: c.textSecondary),
-                  ),
-                  GestureDetector(
-                    onTap: () => context.push('/auth/login'),
-                    child: Text(
-                      "Sign In",
-                      style: TextStyle(
-                        color: c.accent,
-                        fontWeight: FontWeight.w600,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 24),
+                      Column(
+                        children: [
+                          Text(
+                            'Get started with SevaLink',
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold,
+                              color: c.textPrimary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Choose how you want to continue',
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: c.textSecondary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 48),
+                          _RoleCard(
+                            icon: LucideIcons.users,
+                            iconColor: c.accent,
+                            iconBgColor: c.accentSoft,
+                            title: "I'm a Client",
+                            subtitle: 'Looking for skilled workers',
+                            onTap: () => context.push('/auth/signup?role=CLIENT'),
+                          ),
+                          const SizedBox(height: 16),
+                          _RoleCard(
+                            icon: LucideIcons.briefcase,
+                            iconColor: c.accent,
+                            iconBgColor: c.accentSoft,
+                            title: "I'm a Worker",
+                            subtitle: 'Offering my services',
+                            onTap: () => context.push('/auth/signup?role=WORKER'),
+                          ),
+                        ],
                       ),
-                    ),
+                      Column(
+                        children: [
+                          const SizedBox(height: 32),
+                          Text(
+                            'By continuing, you agree to our Terms of Service and\nPrivacy Policy',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: c.textSecondary,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 24),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                "Already have an account? ",
+                                style: TextStyle(color: c.textSecondary),
+                              ),
+                              GestureDetector(
+                                onTap: () => context.push('/auth/login'),
+                                child: Text(
+                                  "Sign In",
+                                  style: TextStyle(
+                                    color: c.accent,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 24),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-              const SizedBox(height: 24),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

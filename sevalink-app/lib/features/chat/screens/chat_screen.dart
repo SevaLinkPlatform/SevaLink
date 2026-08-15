@@ -369,6 +369,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         children: [
                           Text(
                             widget.jobTitle!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 14,
@@ -406,12 +408,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    'Sending image...',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: c.textPrimary,
+                  Flexible(
+                    child: Text(
+                      'Sending image...',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: c.textPrimary,
+                      ),
                     ),
                   ),
                 ],
@@ -588,11 +592,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                 color: c.textMuted,
                               ),
                               const SizedBox(width: 8),
-                              Text(
-                                'Error loading image',
-                                style: TextStyle(
-                                  color: c.textMuted,
-                                  fontSize: 13,
+                              Flexible(
+                                child: Text(
+                                  'Error loading image',
+                                  style: TextStyle(
+                                    color: c.textMuted,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ),
                             ],

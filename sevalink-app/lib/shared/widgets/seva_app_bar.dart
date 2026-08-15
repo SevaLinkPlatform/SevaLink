@@ -49,6 +49,8 @@ class SevaAppBar extends StatelessWidget implements PreferredSizeWidget {
         children: [
           Text(
             title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: c.textPrimary,
               fontSize: 18,
@@ -59,6 +61,8 @@ class SevaAppBar extends StatelessWidget implements PreferredSizeWidget {
           if (subtitle != null && subtitle!.isNotEmpty)
             Text(
               subtitle!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: c.textMuted,
                 fontSize: 12,

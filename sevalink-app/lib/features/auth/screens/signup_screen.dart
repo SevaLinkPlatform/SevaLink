@@ -238,8 +238,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                   onPressed: _handleSignup,
                 ),
                 const SizedBox(height: 32),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text("Already have an account? ", style: TextStyle(color: c.textSecondary)),
                     GestureDetector(
@@ -251,7 +252,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                    )
+                    ),
                   ],
                 ),
               ],
@@ -286,12 +287,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
               size: 16,
             ),
             const SizedBox(width: 8),
-            Text(
-              text,
-              style: TextStyle(
-                color: isMet ? c.positive : c.danger,
-                fontSize: 12,
-                fontWeight: isMet ? FontWeight.w500 : FontWeight.normal,
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: isMet ? c.positive : c.danger,
+                  fontSize: 12,
+                  fontWeight: isMet ? FontWeight.w500 : FontWeight.normal,
+                ),
               ),
             ),
           ],

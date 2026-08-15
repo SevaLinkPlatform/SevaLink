@@ -43,9 +43,9 @@ class SevaButton extends StatelessWidget {
         duration: SevaMotion.fast,
         opacity: enabled ? 1.0 : 0.55,
         child: Container(
-          height: height,
+          constraints: BoxConstraints(minHeight: height),
           width: fullWidth ? double.infinity : null,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(AppTheme.radiusControl),
@@ -69,12 +69,17 @@ class SevaButton extends StatelessWidget {
                   Icon(icon, size: 18, color: fg),
                   const SizedBox(width: 8),
                 ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w500,
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: fg,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
               ],

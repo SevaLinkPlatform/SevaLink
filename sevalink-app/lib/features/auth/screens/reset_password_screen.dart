@@ -262,12 +262,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               size: 16,
             ),
             const SizedBox(width: 8),
-            Text(
-              text,
-              style: TextStyle(
-                color: isMet ? c.positive : c.danger,
-                fontSize: 12,
-                fontWeight: isMet ? FontWeight.w500 : FontWeight.normal,
+            Expanded(
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: isMet ? c.positive : c.danger,
+                  fontSize: 12,
+                  fontWeight: isMet ? FontWeight.w500 : FontWeight.normal,
+                ),
               ),
             ),
           ],

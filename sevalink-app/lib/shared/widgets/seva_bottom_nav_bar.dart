@@ -72,9 +72,11 @@ class SevaBottomNavBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 60,
-          child: Row(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
             children: List.generate(items.length, (index) {
               final item = items[index];
               final selected = index == currentIndex;
@@ -127,6 +129,8 @@ class SevaBottomNavBar extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: color,
                           fontSize: 11,
@@ -140,6 +144,7 @@ class SevaBottomNavBar extends StatelessWidget {
             }),
           ),
         ),
+      ),
       ),
     );
   }

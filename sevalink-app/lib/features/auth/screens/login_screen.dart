@@ -121,10 +121,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   validator: (value) => value!.length < 6 ? 'Password too short' : null,
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 4,
                   children: [
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         SizedBox(
                           height: 24,
@@ -136,7 +140,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Text('Remember me', style: TextStyle(fontSize: 14, color: c.textPrimary)),
+                        Flexible(
+                          child: Text('Remember me', style: TextStyle(fontSize: 14, color: c.textPrimary)),
+                        ),
                       ],
                     ),
                     GestureDetector(
@@ -159,8 +165,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   onPressed: _handleLogin,
                 ),
                 const SizedBox(height: 32),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text("Don't have an account? ", style: TextStyle(color: c.textSecondary)),
                     GestureDetector(
@@ -172,7 +179,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                    )
+                    ),
                   ],
                 ),
               ],

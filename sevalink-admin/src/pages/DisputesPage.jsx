@@ -102,7 +102,7 @@ export function DisputesPage({ complaints, loading, onReload }) {
             />
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
             {['ALL', 'PENDING', 'RESOLVED', 'SUSPENDED'].map((s) => (
               <button
                 key={s}
@@ -151,17 +151,17 @@ export function DisputesPage({ complaints, loading, onReload }) {
                     key={c.id}
                     className="hover:bg-stone-bg/60 transition-colors duration-150"
                   >
-                    <td className="py-3 px-4">
-                      <p className="font-medium text-ink-primary">{c.jobTitle || `Job #${c.jobId}`}</p>
-                      <p className="text-[12px] text-ink-muted max-w-xs truncate">
+                    <td className="py-3 px-4 max-w-[220px]">
+                      <p className="font-medium text-ink-primary truncate" title={c.jobTitle || `Job #${c.jobId}`}>{c.jobTitle || `Job #${c.jobId}`}</p>
+                      <p className="text-[12px] text-ink-muted truncate" title={c.description}>
                         {c.description}
                       </p>
                     </td>
-                    <td className="py-3 px-4">
-                      <p className="text-ink-primary">{c.complainerName || '—'}</p>
-                      <p className="text-[12px] text-ink-muted">{c.complainerRole || ''}</p>
+                    <td className="py-3 px-4 max-w-[160px]">
+                      <p className="text-ink-primary truncate">{c.complainerName || '—'}</p>
+                      <p className="text-[12px] text-ink-muted truncate">{c.complainerRole || ''}</p>
                     </td>
-                    <td className="py-3 px-4 text-ink-secondary">{c.category || 'General'}</td>
+                    <td className="py-3 px-4 max-w-[140px] text-ink-secondary truncate">{c.category || 'General'}</td>
                     <td className="py-3 px-4">
                       <StatusBadge status={c.priority || 'MEDIUM'} />
                     </td>
@@ -184,7 +184,7 @@ export function DisputesPage({ complaints, loading, onReload }) {
                             setActionTarget(c);
                             setNextStatus('Resolved');
                           }}
-                          className="h-8 px-2.5 rounded-[8px] bg-accent hover:bg-accent-hover text-white text-[12px] font-medium inline-flex items-center gap-1 transition-colors duration-150 seva-press"
+                          className="h-8 px-2.5 rounded-[8px] bg-accent hover:bg-accent-hover text-white text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors duration-150 seva-press"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.6} />
                           <span>Update</span>
@@ -209,20 +209,20 @@ export function DisputesPage({ complaints, loading, onReload }) {
           <div className="space-y-4 text-[14px]">
             <div>
               <p className="text-[12px] text-ink-muted">Description</p>
-              <p className="text-ink-primary mt-1 leading-relaxed">{viewTarget.description}</p>
+              <p className="text-ink-primary mt-1 leading-relaxed break-words">{viewTarget.description}</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-stone-hairline">
-              <div className="p-3.5 rounded-[10px] bg-stone-bg border border-stone-hairline">
-                <p className="text-[12px] text-ink-muted">Filed by ({viewTarget.complainerRole || 'User'})</p>
-                <p className="font-medium text-ink-primary mt-1">{viewTarget.complainerName || '—'}</p>
-                <p className="text-[12px] text-ink-secondary mt-0.5">{viewTarget.complainerEmail || '—'}</p>
-                <p className="text-[12px] font-mono text-ink-muted mt-0.5">{viewTarget.complainerPhone || '—'}</p>
+              <div className="min-w-0 p-3.5 rounded-[10px] bg-stone-bg border border-stone-hairline">
+                <p className="text-[12px] text-ink-muted truncate">Filed by ({viewTarget.complainerRole || 'User'})</p>
+                <p className="font-medium text-ink-primary mt-1 break-words">{viewTarget.complainerName || '—'}</p>
+                <p className="text-[12px] text-ink-secondary mt-0.5 break-all">{viewTarget.complainerEmail || '—'}</p>
+                <p className="text-[12px] font-mono text-ink-muted mt-0.5 break-all">{viewTarget.complainerPhone || '—'}</p>
               </div>
-              <div className="p-3.5 rounded-[10px] bg-stone-bg border border-stone-hairline">
-                <p className="text-[12px] text-ink-muted">Other party ({viewTarget.otherPartyRole || 'User'})</p>
-                <p className="font-medium text-ink-primary mt-1">{viewTarget.otherPartyName || '—'}</p>
-                <p className="text-[12px] text-ink-secondary mt-0.5">{viewTarget.otherPartyEmail || '—'}</p>
-                <p className="text-[12px] font-mono text-ink-muted mt-0.5">{viewTarget.otherPartyPhone || '—'}</p>
+              <div className="min-w-0 p-3.5 rounded-[10px] bg-stone-bg border border-stone-hairline">
+                <p className="text-[12px] text-ink-muted truncate">Other party ({viewTarget.otherPartyRole || 'User'})</p>
+                <p className="font-medium text-ink-primary mt-1 break-words">{viewTarget.otherPartyName || '—'}</p>
+                <p className="text-[12px] text-ink-secondary mt-0.5 break-all">{viewTarget.otherPartyEmail || '—'}</p>
+                <p className="text-[12px] font-mono text-ink-muted mt-0.5 break-all">{viewTarget.otherPartyPhone || '—'}</p>
               </div>
             </div>
           </div>

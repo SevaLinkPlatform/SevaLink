@@ -168,11 +168,11 @@ export function UsersPage({ users, loading, onReload }) {
                       key={u.id}
                       className="hover:bg-stone-bg/60 transition-colors duration-150"
                     >
-                      <td className="py-3 px-4">
-                        <p className="font-medium text-ink-primary">{u.fullName || 'Unnamed'}</p>
-                        <p className="text-[12px] text-ink-muted">{u.email}</p>
+                      <td className="py-3 px-4 max-w-[220px]">
+                        <p className="font-medium text-ink-primary truncate" title={u.fullName || 'Unnamed'}>{u.fullName || 'Unnamed'}</p>
+                        <p className="text-[12px] text-ink-muted truncate" title={u.email}>{u.email}</p>
                       </td>
-                      <td className="py-3 px-4 font-mono text-[13px] text-ink-secondary">
+                      <td className="py-3 px-4 font-mono text-[13px] text-ink-secondary whitespace-nowrap">
                         {u.phoneNumber || '—'}
                       </td>
                       <td className="py-3 px-4">
@@ -233,32 +233,32 @@ export function UsersPage({ users, loading, onReload }) {
         subtitle={modal.user?.email}
       >
         {modal.user && (
-          <dl className="grid grid-cols-2 gap-4 text-[14px]">
-            <div>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[14px]">
+            <div className="min-w-0">
               <dt className="text-[12px] text-ink-muted">Full name</dt>
-              <dd className="font-medium text-ink-primary mt-0.5">{modal.user.fullName}</dd>
+              <dd className="font-medium text-ink-primary mt-0.5 break-words">{modal.user.fullName}</dd>
             </div>
-            <div>
+            <div className="min-w-0">
               <dt className="text-[12px] text-ink-muted">Phone</dt>
-              <dd className="font-mono text-[13px] text-ink-primary mt-0.5">
+              <dd className="font-mono text-[13px] text-ink-primary mt-0.5 break-all">
                 {modal.user.phoneNumber || '—'}
               </dd>
             </div>
-            <div>
+            <div className="min-w-0">
               <dt className="text-[12px] text-ink-muted">Role</dt>
               <dd className="mt-1">
                 <StatusBadge status={modal.user.role} />
               </dd>
             </div>
-            <div>
+            <div className="min-w-0">
               <dt className="text-[12px] text-ink-muted">Status</dt>
               <dd className="mt-1">
                 <StatusBadge status={modal.user.isActive !== false ? 'ACTIVE' : 'BLOCKED'} />
               </dd>
             </div>
-            <div className="col-span-2">
+            <div className="sm:col-span-2 min-w-0">
               <dt className="text-[12px] text-ink-muted">Location</dt>
-              <dd className="text-ink-secondary mt-0.5">{modal.user.location || 'Not set'}</dd>
+              <dd className="text-ink-secondary mt-0.5 break-words">{modal.user.location || 'Not set'}</dd>
             </div>
           </dl>
         )}

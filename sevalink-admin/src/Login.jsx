@@ -111,7 +111,7 @@ export default function Login() {
     'w-full h-11 pl-10 pr-3 rounded-[10px] bg-stone-bg border border-stone-hairline text-[14px] text-ink-primary placeholder:text-ink-muted focus:outline-none focus:border-accent focus:bg-stone-surface transition-colors duration-150';
 
   return (
-    <div className="min-h-screen w-full relative flex items-center bg-stone-bg overflow-hidden">
+    <div className="min-h-screen w-full relative flex items-center bg-stone-bg overflow-x-hidden">
       <img
         src={loginBg}
         alt=""
@@ -124,7 +124,7 @@ export default function Login() {
       />
 
       <main className="relative z-10 w-full max-w-6xl mx-auto px-6 py-12 flex items-center">
-        <section className="w-full max-w-[400px] bg-stone-surface border border-stone-hairline rounded-[18px] p-8 shadow-[0_8px_24px_rgba(0,0,0,0.06)] animate-seva-enter">
+        <section className="w-full max-w-[400px] bg-stone-surface border border-stone-hairline rounded-[18px] p-6 sm:p-8 shadow-[0_8px_24px_rgba(0,0,0,0.06)] animate-seva-enter">
           <BrandMark subtitle="Operations desk" />
 
           <div className="mt-7">

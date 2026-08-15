@@ -138,8 +138,8 @@ export function WorkersPage({ workers, loading, error, onReload }) {
 
       <div className="bg-stone-surface border border-stone-hairline rounded-[14px] overflow-hidden">
         <div className="p-4 border-b border-stone-hairline flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 flex-1 max-w-md">
-            <div className="relative flex-1">
+          <div className="flex items-center gap-2 w-full md:flex-1 md:max-w-md min-w-0">
+            <div className="relative flex-1 min-w-0">
               <Search
                 className="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2"
                 strokeWidth={1.6}
@@ -155,7 +155,7 @@ export function WorkersPage({ workers, loading, error, onReload }) {
             <button
               type="button"
               onClick={() => setShowFilters((s) => !s)}
-              className={`h-9 px-3 rounded-[10px] border text-[13px] font-medium inline-flex items-center gap-1.5 transition-colors duration-150 seva-press ${
+              className={`h-9 px-3 rounded-[10px] border text-[13px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors duration-150 seva-press ${
                 showFilters
                   ? 'bg-accent-soft border-accent-border text-accent'
                   : 'bg-stone-surface border-stone-hairline text-ink-secondary hover:bg-stone-raised'
@@ -262,18 +262,18 @@ export function WorkersPage({ workers, loading, error, onReload }) {
                       key={w.id}
                       className="hover:bg-stone-bg/60 transition-colors duration-150"
                     >
-                      <td className="py-3 px-4">
-                        <p className="font-medium text-ink-primary">{fullName}</p>
-                        <p className="text-[12px] text-ink-muted">{email}</p>
+                      <td className="py-3 px-4 max-w-[220px]">
+                        <p className="font-medium text-ink-primary truncate" title={fullName}>{fullName}</p>
+                        <p className="text-[12px] text-ink-muted truncate" title={email}>{email}</p>
                       </td>
-                      <td className="py-3 px-4 text-ink-secondary">{category}</td>
+                      <td className="py-3 px-4 max-w-[160px] text-ink-secondary truncate" title={category}>{category}</td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-ink-primary">
                         {Number(w.rating || 0).toFixed(1)}
                       </td>
                       <td className="py-3 px-4 text-right font-mono tabular-nums text-ink-secondary">
                         {w.totalJobs ?? 0}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-2">
                           {idUrl ? (
                             <a
@@ -313,7 +313,7 @@ export function WorkersPage({ workers, loading, error, onReload }) {
                                 setVerifyTarget(w);
                                 setNicNumber(w.nicNumber || '');
                               }}
-                              className="h-8 px-2.5 rounded-[8px] bg-accent hover:bg-accent-hover text-white text-[12px] font-medium inline-flex items-center gap-1 transition-colors duration-150 seva-press"
+                              className="h-8 px-2.5 rounded-[8px] bg-accent hover:bg-accent-hover text-white text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors duration-150 seva-press"
                             >
                               <Check className="w-3.5 h-3.5" strokeWidth={1.75} />
                               <span>Verify</span>
@@ -323,7 +323,7 @@ export function WorkersPage({ workers, loading, error, onReload }) {
                             <button
                               type="button"
                               onClick={() => setRejectTarget(w)}
-                              className="h-8 px-2.5 rounded-[8px] bg-stone-surface border border-stone-hairline hover:bg-status-danger-bg hover:text-status-danger hover:border-status-danger/25 text-ink-secondary text-[12px] font-medium inline-flex items-center gap-1 transition-colors duration-150 seva-press"
+                              className="h-8 px-2.5 rounded-[8px] bg-stone-surface border border-stone-hairline hover:bg-status-danger-bg hover:text-status-danger hover:border-status-danger/25 text-ink-secondary text-[12px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors duration-150 seva-press"
                             >
                               <X className="w-3.5 h-3.5" strokeWidth={1.75} />
                               <span>Reject</span>

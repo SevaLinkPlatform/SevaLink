@@ -30,7 +30,7 @@ export function ToastProvider({ children }) {
       {children}
       <div
         aria-live="polite"
-        className="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 w-full max-w-sm pointer-events-none"
+        className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:bottom-5 sm:right-5 z-[100] flex flex-col gap-2 sm:w-full max-w-sm pointer-events-none"
       >
         {toasts.map((toast) => {
           const Icon =
@@ -52,7 +52,7 @@ export function ToastProvider({ children }) {
               className={`pointer-events-auto animate-seva-modal flex items-start gap-3 rounded-[12px] bg-stone-surface border ${tone} px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.08)]`}
             >
               <Icon className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={1.75} />
-              <p className="text-[13px] leading-5 text-ink-primary flex-1">
+              <p className="text-[13px] leading-5 text-ink-primary flex-1 min-w-0 break-words">
                 {toast.message}
               </p>
               <button

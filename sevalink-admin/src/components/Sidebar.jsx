@@ -7,6 +7,7 @@ import {
   ShieldAlert,
   Settings,
   LogOut,
+  X,
 } from 'lucide-react';
 import { BrandMark } from './BrandMark';
 
@@ -33,13 +34,42 @@ const NAV_GROUPS = [
   },
 ];
 
-export function Sidebar({ activePage, onNavigate, adminUser, onLogout, pendingWorkers = 0, openComplaints = 0 }) {
+export function Sidebar({
+  activePage,
+  onNavigate,
+  adminUser,
+  onLogout,
+  pendingWorkers = 0,
+  openComplaints = 0,
+  mobileOpen = false,
+  onCloseMobile,
+}) {
   return (
-    <aside className="fixed inset-y-0 left-0 w-60 bg-sidebar-bg border-r border-sidebar-border flex flex-col justify-between px-4 py-5 select-none z-30">
-      <div>
-        <div className="px-2 pb-5 border-b border-sidebar-border">
-          <BrandMark light subtitle="Operations desk" />
-        </div>
+    <>
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/45 lg:hidden animate-seva-backdrop"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 w-60 bg-sidebar-bg border-r border-sidebar-border flex flex-col justify-between px-4 py-5 select-none z-40 overflow-y-auto transition-transform duration-200 lg:translate-x-0 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        <div>
+          <div className="px-2 pb-5 border-b border-sidebar-border flex items-center justify-between gap-2">
+            <BrandMark light subtitle="Operations desk" />
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="lg:hidden w-8 h-8 rounded-[8px] flex items-center justify-center text-zinc-400 hover:text-white hover:bg-sidebar-surface"
+              aria-label="Close navigation"
+            >
+              <X className="w-4 h-4" strokeWidth={1.6} />
+            </button>
+          </div>
 
         <nav className="mt-5 space-y-6" aria-label="Primary navigation">
           {NAV_GROUPS.map((group) => (
@@ -62,7 +92,10 @@ export function Sidebar({ activePage, onNavigate, adminUser, onLogout, pendingWo
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => onNavigate(item.id)}
+                      onClick={() => {
+                        onNavigate(item.id);
+                        onCloseMobile?.();
+                      }}
                       className={`w-full h-9 px-2.5 rounded-[8px] flex items-center justify-between text-[14px] transition-colors duration-150 seva-press ${
                         isActive
                           ? 'bg-sidebar-raised text-white font-medium border border-white/8'
@@ -112,6 +145,7 @@ export function Sidebar({ activePage, onNavigate, adminUser, onLogout, pendingWo
           <span>Sign out</span>
         </button>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

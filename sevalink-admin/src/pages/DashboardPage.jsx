@@ -127,11 +127,11 @@ export function DashboardPage({
                 onClick={() => onNavigate('workers')}
                 className="w-full px-4 py-3 rounded-[10px] bg-stone-bg hover:bg-stone-raised border border-stone-hairline flex items-center justify-between text-left transition-colors duration-150 seva-press"
               >
-                <div>
-                  <p className="text-[14px] font-medium text-ink-primary">
+                <div className="min-w-0 pr-3">
+                  <p className="text-[14px] font-medium text-ink-primary truncate">
                     Worker KYC queue
                   </p>
-                  <p className="text-[12px] text-ink-muted">
+                  <p className="text-[12px] text-ink-muted truncate">
                     NIC and police report review
                   </p>
                 </div>
@@ -145,11 +145,11 @@ export function DashboardPage({
                 onClick={() => onNavigate('disputes')}
                 className="w-full px-4 py-3 rounded-[10px] bg-stone-bg hover:bg-stone-raised border border-stone-hairline flex items-center justify-between text-left transition-colors duration-150 seva-press"
               >
-                <div>
-                  <p className="text-[14px] font-medium text-ink-primary">
+                <div className="min-w-0 pr-3">
+                  <p className="text-[14px] font-medium text-ink-primary truncate">
                     Open disputes
                   </p>
-                  <p className="text-[12px] text-ink-muted">
+                  <p className="text-[12px] text-ink-muted truncate">
                     Pending client or worker complaints
                   </p>
                 </div>

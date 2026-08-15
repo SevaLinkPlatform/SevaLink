@@ -34,12 +34,12 @@ export function Modal({
         className={`w-full ${maxWidth} max-h-[88vh] flex flex-col bg-stone-surface border border-stone-hairline rounded-[18px] shadow-[0_16px_40px_rgba(0,0,0,0.14)] animate-seva-modal overflow-hidden`}
       >
         <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-stone-hairline">
-          <div>
-            <h2 className="text-[17px] font-medium text-ink-primary leading-snug">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[17px] font-medium text-ink-primary leading-snug break-words">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-[13px] text-ink-muted mt-0.5">{subtitle}</p>
+              <p className="text-[13px] text-ink-muted mt-0.5 break-words">{subtitle}</p>
             )}
           </div>
           <button

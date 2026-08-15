@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Menu } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
+import { BrandMark } from './components/BrandMark';
 import { useToast } from './components/ToastProvider';
 import { DashboardPage } from './pages/DashboardPage';
 import { WorkersPage } from './pages/WorkersPage';
@@ -20,6 +22,7 @@ import {
 export default function App({ onLogout }) {
   const toast = useToast();
   const [activePage, setActivePage] = useState('dashboard');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [adminUser, setAdminUser] = useState(null);
 
   const [stats, setStats] = useState({
@@ -146,7 +149,7 @@ export default function App({ onLogout }) {
   ).length;
 
   return (
-    <div className="min-h-screen bg-stone-bg text-ink-primary flex">
+    <div className="min-h-screen bg-stone-bg text-ink-primary flex flex-col lg:flex-row">
       <Sidebar
         activePage={activePage}
         onNavigate={setActivePage}
@@ -154,10 +157,24 @@ export default function App({ onLogout }) {
         onLogout={onLogout}
         pendingWorkers={pendingWorkers}
         openComplaints={openComplaints}
+        mobileOpen={mobileNavOpen}
+        onCloseMobile={() => setMobileNavOpen(false)}
       />
 
-      <main className="flex-1 ml-60 min-w-0">
-        <div className="max-w-[1440px] mx-auto px-8 py-8">
+      <div className="lg:hidden sticky top-0 z-20 h-14 px-4 bg-stone-surface border-b border-stone-hairline flex items-center justify-between">
+        <BrandMark subtitle="Operations desk" />
+        <button
+          type="button"
+          onClick={() => setMobileNavOpen(true)}
+          className="w-9 h-9 rounded-[8px] border border-stone-hairline flex items-center justify-center text-ink-primary hover:bg-stone-raised"
+          aria-label="Open navigation"
+        >
+          <Menu className="w-4 h-4" strokeWidth={1.75} />
+        </button>
+      </div>
+
+      <main className="flex-1 lg:ml-60 min-w-0">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
           {activePage === 'dashboard' && (
             <DashboardPage
               stats={stats}

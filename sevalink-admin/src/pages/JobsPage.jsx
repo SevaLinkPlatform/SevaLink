@@ -160,9 +160,9 @@ export function JobsPage({ jobs, loading, onReload }) {
                     key={j.id}
                     className="hover:bg-stone-bg/60 transition-colors duration-150"
                   >
-                    <td className="py-3 px-4">
-                      <p className="font-medium text-ink-primary">{j.title || `Job #${j.id}`}</p>
-                      <p className="text-[12px] text-ink-muted">
+                    <td className="py-3 px-4 max-w-[220px]">
+                      <p className="font-medium text-ink-primary truncate" title={j.title || `Job #${j.id}`}>{j.title || `Job #${j.id}`}</p>
+                      <p className="text-[12px] text-ink-muted truncate">
                         {j.clientName || j.client?.fullName || 'Client'}
                       </p>
                     </td>
@@ -222,18 +222,18 @@ export function JobsPage({ jobs, loading, onReload }) {
       >
         {modal.job && (
           <div className="space-y-4 text-[14px]">
-            <p className="text-ink-secondary leading-relaxed">
+            <p className="text-ink-secondary leading-relaxed break-words">
               {modal.job.description || 'No description provided.'}
             </p>
-            <dl className="grid grid-cols-2 gap-4 pt-3 border-t border-stone-hairline">
-              <div>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-stone-hairline">
+              <div className="min-w-0">
                 <dt className="text-[12px] text-ink-muted">Budget range</dt>
-                <dd className="font-mono text-[13px] text-ink-primary mt-0.5">
+                <dd className="font-mono text-[13px] text-ink-primary mt-0.5 break-words">
                   Rs. {Number(modal.job.budgetMin || 0).toLocaleString()} –{' '}
                   {Number(modal.job.budgetMax || 0).toLocaleString()}
                 </dd>
               </div>
-              <div>
+              <div className="min-w-0">
                 <dt className="text-[12px] text-ink-muted">Status</dt>
                 <dd className="mt-1">
                   <StatusBadge status={modal.job.status} />

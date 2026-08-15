@@ -94,12 +94,13 @@ export function AnalyticsPage({ users, workers, jobs, complaints }) {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={summary.jobsByCategory}
-                  margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+                  margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
                 >
                   <CartesianGrid stroke="#E5E3DD" strokeDasharray="3 3" vertical={false} />
                   <XAxis
                     dataKey="name"
                     tick={{ fill: '#71717A', fontSize: 12 }}
+                    tickFormatter={(v) => (String(v).length > 10 ? `${String(v).slice(0, 9)}…` : v)}
                     axisLine={{ stroke: '#E5E3DD' }}
                     tickLine={false}
                   />
@@ -178,15 +179,15 @@ export function AnalyticsPage({ users, workers, jobs, complaints }) {
                 key={w.id}
                 className="px-5 py-3.5 flex items-center justify-between gap-4"
               >
-                <div>
-                  <p className="text-[14px] font-medium text-ink-primary">
+                <div className="min-w-0">
+                  <p className="text-[14px] font-medium text-ink-primary truncate">
                     {w.fullName || w.user?.fullName || 'Worker'}
                   </p>
-                  <p className="text-[12px] text-ink-muted">
+                  <p className="text-[12px] text-ink-muted truncate">
                     {w.categoryName || w.category?.name || 'General trade'}
                   </p>
                 </div>
-                <div className="flex items-center gap-5 text-[13px] font-mono tabular-nums">
+                <div className="flex items-center gap-5 text-[13px] font-mono tabular-nums shrink-0">
                   <span className="inline-flex items-center gap-1 text-ink-secondary">
                     <Star className="w-3.5 h-3.5 text-accent" strokeWidth={1.6} />
                     {Number(w.rating || 0).toFixed(1)}

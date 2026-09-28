@@ -12,6 +12,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -31,14 +32,31 @@ public class WorkerController {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             String email = auth.getName();
             Worker worker = workerService.getWorkerByEmail(email);
-            // Return minimal safe map - just id and userId
-            return ResponseEntity.ok(Map.of(
-                "id", worker.getId(),
-                "userId", worker.getUser().getId(),
-                "isAvailable", worker.getIsAvailable() != null && worker.getIsAvailable(),
-                "status", worker.getStatus() != null ? worker.getStatus().name() : "PENDING",
-                "rejectionReason", worker.getRejectionReason() != null ? worker.getRejectionReason() : ""
-            ));
+            Map<String, Object> profile = new HashMap<>();
+            profile.put("id", worker.getId());
+            profile.put("userId", worker.getUser().getId());
+            profile.put("isAvailable", worker.getIsAvailable() != null && worker.getIsAvailable());
+            profile.put("status", worker.getStatus() != null ? worker.getStatus().name() : "PENDING");
+            profile.put("rejectionReason", worker.getRejectionReason() != null ? worker.getRejectionReason() : "");
+            profile.put("rateType", worker.getRateType() != null && !worker.getRateType().isBlank() ? worker.getRateType() : "PER_HOUR");
+            profile.put("location", worker.getUser() != null ? worker.getUser().getLocation() : null);
+            profile.put("latitude", worker.getLatitude());
+            profile.put("longitude", worker.getLongitude());
+            profile.put("hourlyRate", worker.getHourlyRate());
+            profile.put("categoryId", worker.getCategory() != null ? worker.getCategory().getId() : null);
+            profile.put("categoryName", worker.getCategory() != null ? worker.getCategory().getName() : null);
+            return ResponseEntity.ok(profile);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/me/cockpit")
+    public ResponseEntity<?> getMyCockpit() {
+        try {
+            Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+            String email = auth.getName();
+            return ResponseEntity.ok(workerService.getWorkerCockpit(email));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         }
@@ -176,9 +194,10 @@ public class WorkerController {
     public ResponseEntity<?> updateWorkerLocation(
             @PathVariable Long id,
             @RequestParam Double latitude,
-            @RequestParam Double longitude) {
+            @RequestParam Double longitude,
+            @RequestParam(required = false) String location) {
         try {
-            Worker updated = workerService.updateWorkerLocation(id, latitude, longitude);
+            Worker updated = workerService.updateWorkerLocation(id, latitude, longitude, location);
             return ResponseEntity.ok(updated);
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));

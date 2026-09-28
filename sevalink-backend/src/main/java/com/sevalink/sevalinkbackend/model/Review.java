@@ -36,6 +36,9 @@ public class Review {
     @Column(name = "photo_urls", length = 1024)
     private String photoUrls;
 
+    @Column(name = "tags", length = 512)
+    private String tags;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt = LocalDateTime.now();
 }

@@ -66,6 +66,7 @@ public class JobPostService {
         jobTimelineRepository.save(timeline);
 
         // Notify relevant nearby workers (within 15 km, matching job category)
+        java.util.Set<Long> notifiedUserIds = new java.util.HashSet<>();
         if (saved.getLatitude() != null && saved.getLongitude() != null) {
             List<Worker> targetWorkers;
 
@@ -88,8 +89,24 @@ public class JobPostService {
                     notification.setTitle("New Job Nearby");
                     notification.setMessage("A new job '" + saved.getTitle() + "' was posted near you.");
                     notificationRepository.save(notification);
+                    notifiedUserIds.add(worker.getUser().getId());
                 }
             }
+        }
+
+        // Send direct invitation notification if invitedWorkerId is provided
+        if (saved.getInvitedWorkerId() != null) {
+            workerRepository.findById(saved.getInvitedWorkerId()).ifPresent(invitedWorker -> {
+                if (invitedWorker.getUser() != null
+                        && !notifiedUserIds.contains(invitedWorker.getUser().getId())) {
+                    Notification notification = new Notification();
+                    notification.setUser(invitedWorker.getUser());
+                    notification.setJobPost(saved);
+                    notification.setTitle("Direct Job Invitation");
+                    notification.setMessage("You were directly invited to quote on '" + saved.getTitle() + "'.");
+                    notificationRepository.save(notification);
+                }
+            });
         }
 
         return saved;
@@ -533,10 +550,56 @@ public class JobPostService {
         }
 
         return jobs.stream().map(job -> {
-            long quoteCount = quotationRepository.findByJobPostIdOrderByProposedPriceAsc(job.getId())
-                    .stream()
-                    .filter(q -> !"REJECTED".equals(q.getStatus()))
-                    .count();
+            List<Quotation> allQuotes = quotationRepository.findByJobPostIdOrderByProposedPriceAsc(job.getId());
+            List<Quotation> activeQuotes = allQuotes.stream()
+                    .filter(q -> !"REJECTED".equalsIgnoreCase(q.getStatus()))
+                    .collect(Collectors.toList());
+
+            long quoteCount = activeQuotes.size();
+            Double lowestQuotePrice = activeQuotes.stream()
+                    .map(Quotation::getProposedPrice)
+                    .filter(java.util.Objects::nonNull)
+                    .findFirst()
+                    .orElse(null);
+
+            List<String> quoteWorkerNames = activeQuotes.stream()
+                    .map(q -> (q.getWorker() != null && q.getWorker().getUser() != null
+                            && q.getWorker().getUser().getFullName() != null)
+                            ? q.getWorker().getUser().getFullName() : "Worker")
+                    .limit(3)
+                    .collect(Collectors.toList());
+
+            List<String> quoteWorkerAvatars = activeQuotes.stream()
+                    .map(q -> (q.getWorker() != null && q.getWorker().getUser() != null
+                            && q.getWorker().getUser().getProfileImageUrl() != null)
+                            ? q.getWorker().getUser().getProfileImageUrl() : "")
+                    .limit(3)
+                    .collect(Collectors.toList());
+
+            Quotation acceptedQuote = allQuotes.stream()
+                    .filter(q -> "ACCEPTED".equalsIgnoreCase(q.getStatus()))
+                    .findFirst()
+                    .orElse(null);
+
+            Double agreedPrice = acceptedQuote != null ? acceptedQuote.getProposedPrice() : null;
+            Long assignedWorkerId = (acceptedQuote != null && acceptedQuote.getWorker() != null)
+                    ? acceptedQuote.getWorker().getId() : null;
+            String assignedWorkerName = (acceptedQuote != null && acceptedQuote.getWorker() != null
+                    && acceptedQuote.getWorker().getUser() != null)
+                    ? acceptedQuote.getWorker().getUser().getFullName() : null;
+            String assignedWorkerAvatar = (acceptedQuote != null && acceptedQuote.getWorker() != null
+                    && acceptedQuote.getWorker().getUser() != null)
+                    ? acceptedQuote.getWorker().getUser().getProfileImageUrl() : null;
+
+            List<JobTimeline> timelines = jobTimelineRepository.findByJobPostIdOrderByUpdatedAtAsc(job.getId());
+            String latestTimelineStatus = timelines.isEmpty()
+                    ? null : timelines.get(timelines.size() - 1).getStatus();
+            java.time.LocalDateTime jobStartedAt = timelines.stream()
+                    .filter(t -> "JOB_STARTED".equals(t.getStatus()) || "JOB_ONGOING".equals(t.getStatus()))
+                    .map(JobTimeline::getUpdatedAt)
+                    .findFirst()
+                    .orElse(null);
+
             return ClientJobDto.builder()
                     .id(job.getId())
                     .title(job.getTitle())
@@ -547,8 +610,18 @@ public class JobPostService {
                     .budgetMax(job.getBudgetMax())
                     .urgency(job.getUrgency())
                     .status(job.getStatus())
+                    .photos(job.getPhotos())
                     .createdAt(job.getCreatedAt())
                     .quoteCount(quoteCount)
+                    .lowestQuotePrice(lowestQuotePrice)
+                    .quoteWorkerNames(quoteWorkerNames)
+                    .quoteWorkerAvatars(quoteWorkerAvatars)
+                    .agreedPrice(agreedPrice)
+                    .assignedWorkerId(assignedWorkerId)
+                    .assignedWorkerName(assignedWorkerName)
+                    .assignedWorkerAvatar(assignedWorkerAvatar)
+                    .latestTimelineStatus(latestTimelineStatus)
+                    .jobStartedAt(jobStartedAt)
                     .build();
         }).collect(Collectors.toList());
     }

@@ -61,6 +61,9 @@ public class JobPost {
     @Column(name = "worker_payment_confirmed")
     private Boolean workerPaymentConfirmed = false;
 
+    @Column(name = "invited_worker_id")
+    private Long invitedWorkerId;
+
     @Transient
     private Double distanceKm;
 }

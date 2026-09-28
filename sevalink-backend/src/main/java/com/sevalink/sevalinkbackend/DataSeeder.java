@@ -46,22 +46,29 @@ public class DataSeeder implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        if (categoryRepository.count() == 0) {
-            List<String> categories = Arrays.asList(
-                    "Electrical",
-                    "Plumbing",
-                    "Carpentry",
-                    "Cleaning",
-                    "Painting",
-                    "General"
-            );
+        List<String> categories = Arrays.asList(
+                "Electrical",
+                "Plumbing",
+                "Carpentry",
+                "Cleaning",
+                "Painting",
+                "Mechanic",
+                "Gardener",
+                "Technician",
+                "General"
+        );
 
-            for (String categoryName : categories) {
+        int seededCount = 0;
+        for (String categoryName : categories) {
+            if (categoryRepository.findByNameIgnoreCase(categoryName).isEmpty()) {
                 Category category = new Category();
                 category.setName(categoryName);
                 categoryRepository.save(category);
+                seededCount++;
             }
-            System.out.println("Seeded categories into database.");
+        }
+        if (seededCount > 0) {
+            System.out.println("Seeded " + seededCount + " categories into database.");
         }
 
         if (userRepository.countByRole(UserRole.ADMIN) == 0) {

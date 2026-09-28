@@ -47,10 +47,11 @@ public class SecurityConfig {
                                     "/error"
                                 ).permitAll()
                         .requestMatchers("/api/public/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/categories", "/api/categories/**").permitAll()
 
                         // Role-based protected endpoints
                         .requestMatchers("/api/client/**").hasRole("CLIENT")
-                        .requestMatchers("/api/worker/**", "/api/workers/me").hasRole("WORKER")
+                        .requestMatchers("/api/worker/**", "/api/workers/me", "/api/workers/me/**").hasRole("WORKER")
                         .requestMatchers(
                                 "/api/admin/**",
                                 "/api/workers/admin",

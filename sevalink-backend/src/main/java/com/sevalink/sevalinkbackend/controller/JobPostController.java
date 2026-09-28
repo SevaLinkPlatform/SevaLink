@@ -2,6 +2,7 @@ package com.sevalink.sevalinkbackend.controller;
 
 import com.sevalink.sevalinkbackend.model.JobPost;
 import com.sevalink.sevalinkbackend.model.JobTimeline;
+import com.sevalink.sevalinkbackend.service.FileStorageService;
 import com.sevalink.sevalinkbackend.service.JobPostService;
 import com.sevalink.sevalinkbackend.dto.ClientJobStatsDto;
 import com.sevalink.sevalinkbackend.dto.ClientJobDto;
@@ -9,7 +10,9 @@ import com.sevalink.sevalinkbackend.dto.ApiResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/jobs")
@@ -18,6 +21,22 @@ public class JobPostController {
 
     @Autowired
     private JobPostService jobPostService;
+
+    @Autowired
+    private FileStorageService fileStorageService;
+
+    @PostMapping("/upload-photo")
+    public ResponseEntity<?> uploadJobPhoto(@RequestParam("file") MultipartFile file) {
+        try {
+            String fileName = fileStorageService.storeFile(file);
+            return ResponseEntity.ok(Map.of(
+                    "fileName", fileName,
+                    "url", "/api/public/uploads/" + fileName
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
 
     // Client posts a new job
     // POST http://localhost:8080/api/jobs

@@ -193,6 +193,9 @@ public class WorkerService {
         worker.setBio(request.getBio());
         worker.setSkills(request.getSkills());
         worker.setHourlyRate(request.getHourlyRate());
+        if (request.getRateType() != null && !request.getRateType().isBlank()) {
+            worker.setRateType(request.getRateType().trim());
+        }
         if (request.getExperienceYears() != null) {
             worker.setExperienceYears(request.getExperienceYears());
         }

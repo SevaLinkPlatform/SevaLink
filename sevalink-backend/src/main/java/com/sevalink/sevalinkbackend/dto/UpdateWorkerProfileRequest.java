@@ -10,6 +10,7 @@ public class UpdateWorkerProfileRequest {
     private String bio;
     private String skills;
     private Double hourlyRate;
+    private String rateType;
     private Long categoryId;
     private Integer experienceYears;
     private Double latitude;

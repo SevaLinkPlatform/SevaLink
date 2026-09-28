@@ -37,6 +37,9 @@ public class Worker {
     @Column(name = "hourly_rate")
     private Double hourlyRate;
 
+    @Column(name = "rate_type")
+    private String rateType = "PER_HOUR";
+
     private Double rating = 0.0;
 
     @Column(name = "total_reviews")

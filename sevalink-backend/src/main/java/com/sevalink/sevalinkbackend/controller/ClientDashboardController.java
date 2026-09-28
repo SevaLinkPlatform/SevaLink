@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -19,7 +20,9 @@ public class ClientDashboardController {
 
     // GET http://localhost:8080/api/client/dashboard
     @GetMapping("/dashboard")
-    public ResponseEntity<ClientDashboardResponse> getDashboard() {
-        return ResponseEntity.ok(dashboardService.getDashboardData());
+    public ResponseEntity<ClientDashboardResponse> getDashboard(
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng) {
+        return ResponseEntity.ok(dashboardService.getDashboardData(lat, lng));
     }
 }

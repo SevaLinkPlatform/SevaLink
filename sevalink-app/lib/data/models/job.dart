@@ -1,5 +1,6 @@
 
 import 'package:equatable/equatable.dart';
+import '../../core/constants/api_endpoints.dart';
 
 class Job extends Equatable {
   final int id;
@@ -14,6 +15,10 @@ class Job extends Equatable {
   final double? distanceKm;
   final String clientName;
   final String? clientPhone;
+  final List<String> photos;
+  final String urgency;
+  final double? latitude;
+  final double? longitude;
 
   const Job({
     required this.id,
@@ -28,7 +33,30 @@ class Job extends Equatable {
     this.distanceKm,
     this.clientName = 'Client',
     this.clientPhone,
+    this.photos = const [],
+    this.urgency = 'FLEXIBLE',
+    this.latitude,
+    this.longitude,
   });
+
+  static List<String> _parsePhotos(dynamic rawPhotos) {
+    if (rawPhotos is List) {
+      return rawPhotos
+          .map((item) => item.toString().trim())
+          .where((item) => item.isNotEmpty)
+          .map(ApiEndpoints.rewriteImageUrl)
+          .toList();
+    }
+    if (rawPhotos is String && rawPhotos.trim().isNotEmpty) {
+      return rawPhotos
+          .split(',')
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .map(ApiEndpoints.rewriteImageUrl)
+          .toList();
+    }
+    return const [];
+  }
 
   factory Job.fromJson(Map<String, dynamic> json) {
     // Compute a relative "posted ago" string from createdAt if available
@@ -52,6 +80,7 @@ class Job extends Equatable {
     final clientMap = json['client'] as Map<String, dynamic>?;
     final clientName = clientMap?['fullName'] ?? 'Client';
     final clientPhone = clientMap?['phoneNumber'] as String?;
+    final rawUrgency = json['urgency'] as String?;
 
     return Job(
       id: json['id'] ?? 0,
@@ -66,6 +95,12 @@ class Job extends Equatable {
       distanceKm: json['distanceKm'] != null ? (json['distanceKm'] as num).toDouble() : null,
       clientName: clientName,
       clientPhone: clientPhone,
+      photos: _parsePhotos(json['photos']),
+      urgency: (rawUrgency != null && rawUrgency.trim().isNotEmpty)
+          ? rawUrgency.trim()
+          : 'FLEXIBLE',
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
     );
   }
 
@@ -82,9 +117,29 @@ class Job extends Equatable {
         'distanceKm': distanceKm,
         'clientName': clientName,
         'clientPhone': clientPhone,
+        'photos': photos,
+        'urgency': urgency,
+        'latitude': latitude,
+        'longitude': longitude,
       };
 
   @override
-  List<Object?> get props =>
-      [id, title, description, location, postedAt, minBudget, maxBudget, isNew, category, distanceKm, clientName, clientPhone];
+  List<Object?> get props => [
+        id,
+        title,
+        description,
+        location,
+        postedAt,
+        minBudget,
+        maxBudget,
+        isNew,
+        category,
+        distanceKm,
+        clientName,
+        clientPhone,
+        photos,
+        urgency,
+        latitude,
+        longitude,
+      ];
 }

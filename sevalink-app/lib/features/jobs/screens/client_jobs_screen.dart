@@ -9,7 +9,9 @@ import '../../../providers/client_jobs_provider.dart';
 import '../../../shared/widgets/seva_widgets.dart';
 
 class ClientJobsScreen extends ConsumerStatefulWidget {
-  const ClientJobsScreen({super.key});
+  const ClientJobsScreen({super.key, this.showBottomNav = true});
+
+  final bool showBottomNav;
 
   @override
   ConsumerState<ClientJobsScreen> createState() => _ClientJobsScreenState();
@@ -399,10 +401,12 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
           ),
         ],
       ),
-      bottomNavigationBar: SevaBottomNavBar.client(
-        currentIndex: _currentNavIndex,
-        onTap: _onNavTapped,
-      ),
+      bottomNavigationBar: widget.showBottomNav
+          ? SevaBottomNavBar.client(
+              currentIndex: _currentNavIndex,
+              onTap: _onNavTapped,
+            )
+          : null,
     );
   }
 

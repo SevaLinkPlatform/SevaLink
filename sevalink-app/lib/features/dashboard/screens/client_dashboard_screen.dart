@@ -70,7 +70,9 @@ class WorkerProfile {
 // ============================================================================
 
 class ClientDashboardScreen extends ConsumerStatefulWidget {
-  const ClientDashboardScreen({super.key});
+  const ClientDashboardScreen({super.key, this.showBottomNav = true});
+
+  final bool showBottomNav;
 
   @override
   ConsumerState<ClientDashboardScreen> createState() =>
@@ -270,10 +272,12 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: SevaBottomNavBar.client(
-        currentIndex: _currentNavIndex,
-        onTap: _onNavTapped,
-      ),
+      bottomNavigationBar: widget.showBottomNav
+          ? SevaBottomNavBar.client(
+              currentIndex: _currentNavIndex,
+              onTap: _onNavTapped,
+            )
+          : null,
     );
   }
 

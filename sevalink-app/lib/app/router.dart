@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/themes/seva_motion.dart';
 import '../providers/auth_provider.dart';
+import 'client_shell_screen.dart';
 import '../features/auth/screens/role_selection_screen.dart';
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/signup_screen.dart';
@@ -132,32 +133,61 @@ final routerProvider = Provider<GoRouter>((ref) {
           child: const EmailVerificationSentScreen(),
         ),
       ),
-      GoRoute(
-        path: '/client/home',
-        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
-          key: state.pageKey,
-          child: const ClientDashboardScreen(),
-        ),
-      ),
-      GoRoute(
-        path: '/client/profile',
-        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
-          key: state.pageKey,
-          child: const ClientProfileScreen(),
-        ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            ClientShellScreen(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/client/home',
+                pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+                  key: state.pageKey,
+                  child: const ClientDashboardScreen(showBottomNav: false),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/client/jobs',
+                pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+                  key: state.pageKey,
+                  child: const ClientJobsScreen(showBottomNav: false),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/client/chat',
+                pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+                  key: state.pageKey,
+                  child: const ChatListScreen(showBottomNav: false),
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/client/profile',
+                pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
+                  key: state.pageKey,
+                  child: const ClientProfileScreen(showBottomNav: false),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       GoRoute(
         path: '/client/edit-profile',
         pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
           key: state.pageKey,
           child: const EditClientProfileScreen(),
-        ),
-      ),
-      GoRoute(
-        path: '/client/jobs',
-        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
-          key: state.pageKey,
-          child: const ClientJobsScreen(),
         ),
       ),
       GoRoute(
@@ -197,13 +227,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             child: QuoteDetailsScreen(quotation: quote),
           );
         },
-      ),
-      GoRoute(
-        path: '/client/chat',
-        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
-          key: state.pageKey,
-          child: const ChatListScreen(),
-        ),
       ),
       GoRoute(
         path: '/client/chat/:userId',

@@ -10,7 +10,9 @@ import '../../../providers/theme_provider.dart';
 import '../../../shared/widgets/seva_widgets.dart';
 
 class ClientProfileScreen extends ConsumerStatefulWidget {
-  const ClientProfileScreen({super.key});
+  const ClientProfileScreen({super.key, this.showBottomNav = true});
+
+  final bool showBottomNav;
 
   @override
   ConsumerState<ClientProfileScreen> createState() =>
@@ -174,10 +176,12 @@ class _ClientProfileScreenState extends ConsumerState<ClientProfileScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: SevaBottomNavBar.client(
-        currentIndex: _currentNavIndex,
-        onTap: _onNavTapped,
-      ),
+      bottomNavigationBar: widget.showBottomNav
+          ? SevaBottomNavBar.client(
+              currentIndex: _currentNavIndex,
+              onTap: _onNavTapped,
+            )
+          : null,
     );
   }
 

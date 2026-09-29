@@ -38,20 +38,30 @@ class WorkerProfile {
   final String name;
   final String profession;
   final int hourlyRate;
+  final String rateType;
   final double rating;
   final int reviewCount;
   final bool isVerified;
   final String imageUrl;
+  final String location;
+  final double? latitude;
+  final double? longitude;
+  final double? distanceKm;
 
   const WorkerProfile({
     this.id = 0,
     required this.name,
     required this.profession,
     required this.hourlyRate,
+    this.rateType = 'PER_HOUR',
     required this.rating,
     required this.reviewCount,
     required this.isVerified,
     required this.imageUrl,
+    this.location = '',
+    this.latitude,
+    this.longitude,
+    this.distanceKm,
   });
 }
 

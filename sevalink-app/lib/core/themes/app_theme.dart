@@ -5,9 +5,22 @@ class AppTheme {
   static const Color primaryColor = Color(0xFFD94111); // 4.7:1+ contrast on white
   static const Color primaryHover = Color(0xFFB8350C);
   static const Color primaryDark = Color(0xFFE85A2C);
+  static const Color copperLight = Color(0xFFE86F2C);
+  static const Color copperDark = Color(0xFFF28749);
   static const Color accentColor = Color(0xFFD94111);
-  static const Color accentSoftLight = Color(0xFFFFF3EE);
-  static const Color accentSoftDark = Color(0xFF2B1812);
+  static const Color accentSoftLight = Color(0xFFFFF1EB);
+  static const Color accentSoftDark = Color(0xFF2C1812);
+
+  // ─── Canopy & Surface Tokens (v5) ────────────────────────────────────────
+  static const Color canopyBgLight = Color(0xFF1C1917);
+  static const Color canopyBgDark = Color(0xFF171514);
+  static const Color surface2Light = Color(0xFFFAF8F4);
+  static const Color surface2Dark = Color(0xFF222227);
+  static const Color insetWellLight = Color(0xFFEAE4DA);
+  static const Color insetWellDark = Color(0xFF26262C);
+
+  static const String fontFamily = 'DMSans';
+  static const String monoFontFamily = 'JetBrainsMono';
 
   // ─── Semantic Status Colors (meaning only, never decorative) ─────────────
   static const Color positiveLight = Color(0xFF15803D);
@@ -34,9 +47,9 @@ class AppTheme {
   static const Color textColor = Color(0xFF18181B);
   static const Color subtitleColor = Color(0xFF52525B);
   static const Color mutedColor = Color(0xFF71717A);
-  static const Color inputBackgroundColor = Color(0xFFF0EEE9);
-  static const Color backgroundColor = Color(0xFFF7F6F3);
-  static const Color borderColor = Color(0xFFE5E3DD);
+  static const Color inputBackgroundColor = Color(0xFFEAE4DA);
+  static const Color backgroundColor = Color(0xFFF3EFE8);
+  static const Color borderColor = Color(0xFFDFD8CC);
 
   // ─── Radii (4px nested scale) ────────────────────────────────────────────
   static const double radiusTag = 6;
@@ -45,29 +58,46 @@ class AppTheme {
   static const double radiusSheet = 18;
 
   // ─── Light Warm Stone Ramp ───────────────────────────────────────────────
-  static const Color _lightBg = Color(0xFFF7F6F3);
+  static const Color _lightBg = Color(0xFFF3EFE8);
   static const Color _lightSurface = Color(0xFFFFFFFF);
   static const Color _lightText = Color(0xFF18181B);
   static const Color _lightSubtext = Color(0xFF52525B);
   static const Color _lightMuted = Color(0xFF71717A);
-  static const Color _lightBorder = Color(0xFFE5E3DD);
+  static const Color _lightBorder = Color(0xFFDFD8CC);
 
   // ─── Dark Warm Graphite Ramp ─────────────────────────────────────────────
-  static const Color _darkBg = Color(0xFF161618);
-  static const Color _darkSurface = Color(0xFF1D1D20);
-  static const Color _darkRaised = Color(0xFF26262A);
+  static const Color _darkBg = Color(0xFF111113);
+  static const Color _darkSurface = Color(0xFF1B1B1F);
+  static const Color _darkRaised = Color(0xFF222227);
   static const Color _darkText = Color(0xFFF4F4F5);
   static const Color _darkSubtext = Color(0xFFA1A1AA);
   static const Color _darkMuted = Color(0xFF71717A);
-  static const Color _darkBorder = Color(0xFF2C2C31);
+  static const Color _darkBorder = Color(0xFF2D2D34);
 
   static const List<FontFeature> tabularFigures = [FontFeature.tabularFigures()];
+
+  static TextStyle monoTextStyle({
+    double fontSize = 14,
+    FontWeight fontWeight = FontWeight.w500,
+    Color? color,
+    double? height,
+  }) {
+    return TextStyle(
+      fontFamily: monoFontFamily,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color,
+      height: height,
+      fontFeatures: tabularFigures,
+    );
+  }
 
   // ─── Light Theme ─────────────────────────────────────────────────────────
   static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: fontFamily,
       primaryColor: primaryColor,
       scaffoldBackgroundColor: _lightBg,
       colorScheme: const ColorScheme.light(
@@ -187,6 +217,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      fontFamily: fontFamily,
       primaryColor: primaryDark,
       scaffoldBackgroundColor: _darkBg,
       colorScheme: const ColorScheme.dark(
@@ -304,8 +335,12 @@ class SevaLinkColors extends ThemeExtension<SevaLinkColors> {
   const SevaLinkColors({
     required this.accent,
     required this.accentSoft,
+    required this.copper,
+    required this.canopyBg,
     required this.cardBg,
     required this.cardBg2,
+    required this.surface2,
+    required this.insetWell,
     required this.bodyBg,
     required this.textPrimary,
     required this.textSecondary,
@@ -325,8 +360,12 @@ class SevaLinkColors extends ThemeExtension<SevaLinkColors> {
 
   final Color accent;
   final Color accentSoft;
+  final Color copper;
+  final Color canopyBg;
   final Color cardBg;
   final Color cardBg2;
+  final Color surface2;
+  final Color insetWell;
   final Color bodyBg;
   final Color textPrimary;
   final Color textSecondary;
@@ -346,15 +385,19 @@ class SevaLinkColors extends ThemeExtension<SevaLinkColors> {
   static const light = SevaLinkColors(
     accent: AppTheme.primaryColor,
     accentSoft: AppTheme.accentSoftLight,
+    copper: AppTheme.copperLight,
+    canopyBg: AppTheme.canopyBgLight,
     cardBg: Color(0xFFFFFFFF),
-    cardBg2: Color(0xFFF0EEE9),
-    bodyBg: Color(0xFFF7F6F3),
+    cardBg2: AppTheme.surface2Light,
+    surface2: AppTheme.surface2Light,
+    insetWell: AppTheme.insetWellLight,
+    bodyBg: Color(0xFFF3EFE8),
     textPrimary: Color(0xFF18181B),
     textSecondary: Color(0xFF52525B),
     textMuted: Color(0xFF71717A),
-    border: Color(0xFFE5E3DD),
+    border: Color(0xFFDFD8CC),
     inputFill: Color(0xFFFFFFFF),
-    divider: Color(0xFFE5E3DD),
+    divider: Color(0xFFDFD8CC),
     positive: AppTheme.positiveLight,
     positiveBg: AppTheme.positiveBgLight,
     warning: AppTheme.warningLight,
@@ -368,15 +411,19 @@ class SevaLinkColors extends ThemeExtension<SevaLinkColors> {
   static const dark = SevaLinkColors(
     accent: AppTheme.primaryDark,
     accentSoft: AppTheme.accentSoftDark,
-    cardBg: Color(0xFF1D1D20),
-    cardBg2: Color(0xFF26262A),
-    bodyBg: Color(0xFF161618),
+    copper: AppTheme.copperDark,
+    canopyBg: AppTheme.canopyBgDark,
+    cardBg: Color(0xFF1B1B1F),
+    cardBg2: AppTheme.surface2Dark,
+    surface2: AppTheme.surface2Dark,
+    insetWell: AppTheme.insetWellDark,
+    bodyBg: Color(0xFF111113),
     textPrimary: Color(0xFFF4F4F5),
     textSecondary: Color(0xFFA1A1AA),
     textMuted: Color(0xFF71717A),
-    border: Color(0xFF2C2C31),
-    inputFill: Color(0xFF26262A),
-    divider: Color(0xFF2C2C31),
+    border: Color(0xFF2D2D34),
+    inputFill: AppTheme.surface2Dark,
+    divider: Color(0xFF2D2D34),
     positive: AppTheme.positiveDark,
     positiveBg: AppTheme.positiveBgDark,
     warning: AppTheme.warningDark,
@@ -391,8 +438,12 @@ class SevaLinkColors extends ThemeExtension<SevaLinkColors> {
   SevaLinkColors copyWith({
     Color? accent,
     Color? accentSoft,
+    Color? copper,
+    Color? canopyBg,
     Color? cardBg,
     Color? cardBg2,
+    Color? surface2,
+    Color? insetWell,
     Color? bodyBg,
     Color? textPrimary,
     Color? textSecondary,
@@ -412,8 +463,12 @@ class SevaLinkColors extends ThemeExtension<SevaLinkColors> {
     return SevaLinkColors(
       accent: accent ?? this.accent,
       accentSoft: accentSoft ?? this.accentSoft,
+      copper: copper ?? this.copper,
+      canopyBg: canopyBg ?? this.canopyBg,
       cardBg: cardBg ?? this.cardBg,
       cardBg2: cardBg2 ?? this.cardBg2,
+      surface2: surface2 ?? this.surface2,
+      insetWell: insetWell ?? this.insetWell,
       bodyBg: bodyBg ?? this.bodyBg,
       textPrimary: textPrimary ?? this.textPrimary,
       textSecondary: textSecondary ?? this.textSecondary,
@@ -438,8 +493,12 @@ class SevaLinkColors extends ThemeExtension<SevaLinkColors> {
     return SevaLinkColors(
       accent: Color.lerp(accent, other.accent, t)!,
       accentSoft: Color.lerp(accentSoft, other.accentSoft, t)!,
+      copper: Color.lerp(copper, other.copper, t)!,
+      canopyBg: Color.lerp(canopyBg, other.canopyBg, t)!,
       cardBg: Color.lerp(cardBg, other.cardBg, t)!,
       cardBg2: Color.lerp(cardBg2, other.cardBg2, t)!,
+      surface2: Color.lerp(surface2, other.surface2, t)!,
+      insetWell: Color.lerp(insetWell, other.insetWell, t)!,
       bodyBg: Color.lerp(bodyBg, other.bodyBg, t)!,
       textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
       textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,

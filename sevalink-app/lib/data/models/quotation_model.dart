@@ -17,7 +17,10 @@ class Quotation extends Equatable {
   final String workerSkills;
   final int workerTotalJobs;
   final String workerBio;
-  
+  final double? workerLatitude;
+  final double? workerLongitude;
+  final String workerRateType;
+
   final String message;
   final double proposedPrice;
   final String eta;
@@ -40,6 +43,9 @@ class Quotation extends Equatable {
     required this.workerSkills,
     required this.workerTotalJobs,
     required this.workerBio,
+    this.workerLatitude,
+    this.workerLongitude,
+    this.workerRateType = 'PER_HOUR',
     required this.message,
     required this.proposedPrice,
     required this.eta,
@@ -51,6 +57,7 @@ class Quotation extends Equatable {
     final workerJson = json['worker'] ?? {};
     final userJson = workerJson['user'] ?? {};
     final jobJson = json['jobPost'] ?? {};
+    final rawRateType = (workerJson['rateType'] ?? json['workerRateType']) as String?;
 
     return Quotation(
       id: json['id'] ?? 0,
@@ -82,6 +89,11 @@ class Quotation extends Equatable {
       workerSkills: workerJson['skills'] ?? '',
       workerTotalJobs: workerJson['totalJobs'] ?? 0,
       workerBio: workerJson['bio'] ?? '',
+      workerLatitude: ((workerJson['latitude'] ?? json['workerLatitude']) as num?)?.toDouble(),
+      workerLongitude: ((workerJson['longitude'] ?? json['workerLongitude']) as num?)?.toDouble(),
+      workerRateType: (rawRateType != null && rawRateType.trim().isNotEmpty)
+          ? rawRateType.trim()
+          : 'PER_HOUR',
       message: json['message'] ?? '',
       proposedPrice: (json['proposedPrice'] ?? 0).toDouble(),
       eta: json['eta'] ?? '',
@@ -105,6 +117,9 @@ class Quotation extends Equatable {
         jobPostId,
         workerId,
         workerUserId,
+        workerLatitude,
+        workerLongitude,
+        workerRateType,
         message,
         proposedPrice,
         eta,

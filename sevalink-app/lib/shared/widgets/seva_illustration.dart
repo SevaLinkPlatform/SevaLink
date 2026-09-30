@@ -17,12 +17,16 @@ enum SevaIllustrationKind {
 class SevaIllustration extends StatelessWidget {
   const SevaIllustration({
     super.key,
-    required this.kind,
+    this.kind,
+    this.assetPath,
     this.width,
     this.height = 140,
     this.fit = BoxFit.contain,
     this.semanticsLabel,
-  });
+  }) : assert(
+          kind != null || assetPath != null,
+          'Either kind or assetPath must be provided.',
+        );
 
   const SevaIllustration.onsiteWork({
     super.key,
@@ -30,7 +34,8 @@ class SevaIllustration extends StatelessWidget {
     this.height = 140,
     this.fit = BoxFit.contain,
     this.semanticsLabel,
-  }) : kind = SevaIllustrationKind.onsiteWork;
+  })  : kind = SevaIllustrationKind.onsiteWork,
+        assetPath = null;
 
   const SevaIllustration.workerUnavailable({
     super.key,
@@ -38,7 +43,8 @@ class SevaIllustration extends StatelessWidget {
     this.height = 140,
     this.fit = BoxFit.contain,
     this.semanticsLabel,
-  }) : kind = SevaIllustrationKind.workerUnavailable;
+  })  : kind = SevaIllustrationKind.workerUnavailable,
+        assetPath = null;
 
   const SevaIllustration.roleCustomer({
     super.key,
@@ -46,7 +52,8 @@ class SevaIllustration extends StatelessWidget {
     this.height = 140,
     this.fit = BoxFit.contain,
     this.semanticsLabel,
-  }) : kind = SevaIllustrationKind.roleCustomer;
+  })  : kind = SevaIllustrationKind.roleCustomer,
+        assetPath = null;
 
   const SevaIllustration.roleSpecialist({
     super.key,
@@ -54,7 +61,8 @@ class SevaIllustration extends StatelessWidget {
     this.height = 140,
     this.fit = BoxFit.contain,
     this.semanticsLabel,
-  }) : kind = SevaIllustrationKind.roleSpecialist;
+  })  : kind = SevaIllustrationKind.roleSpecialist,
+        assetPath = null;
 
   const SevaIllustration.emptyRequests({
     super.key,
@@ -62,9 +70,11 @@ class SevaIllustration extends StatelessWidget {
     this.height = 140,
     this.fit = BoxFit.contain,
     this.semanticsLabel,
-  }) : kind = SevaIllustrationKind.emptyRequests;
+  })  : kind = SevaIllustrationKind.emptyRequests,
+        assetPath = null;
 
-  final SevaIllustrationKind kind;
+  final SevaIllustrationKind? kind;
+  final String? assetPath;
   final double? width;
   final double height;
   final BoxFit fit;
@@ -73,7 +83,7 @@ class SevaIllustration extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SvgPicture.asset(
-      kind.assetPath,
+      assetPath ?? kind!.assetPath,
       width: width,
       height: height,
       fit: fit,

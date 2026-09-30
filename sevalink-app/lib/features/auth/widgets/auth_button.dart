@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 
 class AuthButton extends StatelessWidget {
   final String text;
@@ -14,18 +15,10 @@ class AuthButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ElevatedButton(
-      onPressed: isLoading ? null : onPressed,
-      child: isLoading
-          ? const SizedBox(
-              height: 20,
-              width: 20,
-              child: CircularProgressIndicator(
-                color: Colors.white,
-                strokeWidth: 2,
-              ),
-            )
-          : Text(text),
+    return SevaButton(
+      label: text,
+      loading: isLoading,
+      onPressed: onPressed,
     );
   }
 }

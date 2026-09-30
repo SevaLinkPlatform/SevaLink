@@ -16,6 +16,8 @@ class SevaCanopyHeader extends StatelessWidget {
     this.onNotificationTap,
     this.trailingAction,
     this.overlappingBottom,
+    this.showBack = false,
+    this.onBack,
   });
 
   final String greeting;
@@ -26,6 +28,8 @@ class SevaCanopyHeader extends StatelessWidget {
   final VoidCallback? onNotificationTap;
   final Widget? trailingAction;
   final Widget? overlappingBottom;
+  final bool showBack;
+  final VoidCallback? onBack;
 
   static const Color _canopyTextPrimary = Color(0xFFFAF8F5);
   static const Color _canopyTextMuted = Color(0xFFCFC7BA);
@@ -70,6 +74,32 @@ class SevaCanopyHeader extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (showBack) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: SevaTapScale(
+                          onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: _canopySurface,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: _canopyBorder,
+                                width: 1,
+                              ),
+                            ),
+                            child: const Icon(
+                              LucideIcons.arrowLeft,
+                              size: 18,
+                              color: _canopyTextPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

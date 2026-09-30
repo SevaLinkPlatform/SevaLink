@@ -1,7 +1,9 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 import '../widgets/auth_button.dart';
 
 class ResetSuccessScreen extends StatelessWidget {
@@ -10,75 +12,78 @@ class ResetSuccessScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.sevaColors;
-    return Scaffold(
-      backgroundColor: c.bodyBg,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SizedBox(height: 16),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(24),
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: c.bodyBg,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SevaCanopyHeader(
+              greeting: 'Password updated',
+              subtitle: 'Your account is ready with your new credentials.',
+            ),
+            Expanded(
+              child: SafeArea(
+                top: false,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                  child: SevaCard(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 72,
+                            height: 72,
                             decoration: BoxDecoration(
                               color: c.positiveBg,
                               shape: BoxShape.circle,
+                              border: Border.all(
+                                color: c.positive.withValues(alpha: 0.25),
+                              ),
                             ),
                             child: Icon(
                               LucideIcons.checkCircle2,
                               color: c.positive,
-                              size: 64,
+                              size: 36,
                             ),
                           ),
-                          const SizedBox(height: 32),
-                          Text(
-                            'Password updated',
-                            style: TextStyle(
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold,
-                              color: c.textPrimary,
-                            ),
-                            textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          'You are all set',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            color: c.textPrimary,
                           ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Your password has been successfully reset. You can now sign in with your new password.',
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: c.textSecondary,
-                              height: 1.5,
-                            ),
-                            textAlign: TextAlign.center,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Your password has been reset. You can now sign in with your new password.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: c.textSecondary,
+                            height: 1.45,
                           ),
-                        ],
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const SizedBox(height: 32),
-                          AuthButton(
-                            text: 'Go to Sign In',
-                            onPressed: () => context.go('/auth/login'),
-                          ),
-                          const SizedBox(height: 24),
-                        ],
-                      ),
-                    ],
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 24),
+                        AuthButton(
+                          text: 'Go to sign in',
+                          onPressed: () => context.go('/auth/login'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ],
         ),
       ),
     );

@@ -1,19 +1,22 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/themes/app_theme.dart';
-import '../widgets/auth_text_field.dart';
-import '../widgets/auth_button.dart';
 import '../../../providers/auth_provider.dart';
-import 'dart:async';
+import '../../../shared/widgets/seva_widgets.dart';
+import '../widgets/auth_button.dart';
+import '../widgets/auth_text_field.dart';
 
 class ResetPasswordScreen extends ConsumerStatefulWidget {
   final String email;
   const ResetPasswordScreen({super.key, required this.email});
 
   @override
-  ConsumerState<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
+  ConsumerState<ResetPasswordScreen> createState() =>
+      _ResetPasswordScreenState();
 }
 
 class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
@@ -28,12 +31,14 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   int _secondsRemaining = 60;
   bool _canResend = false;
   bool _isPinVerified = false;
+
   @override
   void initState() {
     super.initState();
     _startTimer();
     _passwordController.addListener(_onPasswordChanged);
   }
+
   void _startTimer() {
     _timer?.cancel();
     setState(() {
@@ -53,6 +58,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       }
     });
   }
+
   @override
   void dispose() {
     _passwordController.removeListener(_onPasswordChanged);
@@ -62,6 +68,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     _confirmPasswordController.dispose();
     super.dispose();
   }
+
   Future<void> _handleResend() async {
     if (!_canResend) return;
     try {
@@ -75,16 +82,19 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: context.sevaColors.danger),
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: context.sevaColors.danger,
+          ),
         );
       }
     }
   }
+
   Future<void> _handleReset() async {
     if (!_formKey.currentState!.validate()) return;
-    
+
     if (!_isPinVerified) {
-      // Local validation of PIN length before revealing password fields
       if (_pinController.text.trim().length == 6) {
         setState(() => _isPinVerified = true);
       }
@@ -93,145 +103,182 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
     if (_passwordController.text != _confirmPasswordController.text) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: const Text('Passwords do not match'), backgroundColor: context.sevaColors.danger),
+        SnackBar(
+          content: const Text('Passwords do not match'),
+          backgroundColor: context.sevaColors.danger,
+        ),
       );
       return;
     }
     setState(() => _isLoading = true);
     try {
       await ref.read(authRepositoryProvider).resetPassword(
-        _pinController.text.trim(),
-        _passwordController.text,
-      );
+            _pinController.text.trim(),
+            _passwordController.text,
+          );
       if (mounted) {
         context.go('/auth/reset-success');
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString()), backgroundColor: context.sevaColors.danger),
+          SnackBar(
+            content: Text(e.toString()),
+            backgroundColor: context.sevaColors.danger,
+          ),
         );
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
+
   @override
   Widget build(BuildContext context) {
     final c = context.sevaColors;
-    return Scaffold(
-      backgroundColor: c.bodyBg,
-      appBar: AppBar(
+    final targetEmail =
+        widget.email.isNotEmpty ? widget.email : 'your email address';
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
         backgroundColor: c.bodyBg,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: Icon(LucideIcons.arrowLeft, color: c.textPrimary),
-          onPressed: () => context.pop(),
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Reset Password',
-                  style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
-                    color: c.textPrimary,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Please enter the 6-digit PIN sent to\n${widget.email}',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: c.textSecondary,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 48),
-                AuthTextField(
-                  label: '6-Digit PIN',
-                  hint: 'Enter PIN',
-                  prefixIcon: LucideIcons.key,
-                  controller: _pinController,
-                  keyboardType: TextInputType.number,
-                  validator: (value) => value!.length != 6 ? 'Must be 6 digits' : null,
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _canResend ? _handleResend : null,
-                    child: Text(
-                      _canResend ? 'Resend PIN' : 'Resend in $_secondsRemaining s',
-                      style: TextStyle(
-                        color: _canResend ? c.accent : c.textMuted,
+        body: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SevaCanopyHeader(
+                showBack: true,
+                onBack: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/auth/forgot-password');
+                  }
+                },
+                greeting: 'Reset password',
+                subtitle: 'Enter the 6-digit PIN sent to $targetEmail.',
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+                  child: SevaCard(
+                    padding: const EdgeInsets.all(18),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AuthTextField(
+                            label: '6-digit PIN',
+                            hint: 'Enter PIN',
+                            prefixIcon: LucideIcons.key,
+                            controller: _pinController,
+                            keyboardType: TextInputType.number,
+                            validator: (value) =>
+                                value == null || value.trim().length != 6
+                                    ? 'Must be 6 digits'
+                                    : null,
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _canResend ? _handleResend : null,
+                              child: Text(
+                                _canResend
+                                    ? 'Resend PIN'
+                                    : 'Resend in ${_secondsRemaining}s',
+                                style: TextStyle(
+                                  color: _canResend ? c.accent : c.textMuted,
+                                  fontWeight: _canResend
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                  fontFeatures: AppTheme.tabularFigures,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (_isPinVerified) ...[
+                            const SizedBox(height: 8),
+                            AuthTextField(
+                              label: 'New password',
+                              hint: 'Enter new password',
+                              prefixIcon: LucideIcons.lock,
+                              controller: _passwordController,
+                              isPassword: _obscurePassword,
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? LucideIcons.eyeOff
+                                      : LucideIcons.eye,
+                                  color: c.textSecondary,
+                                  size: 18,
+                                ),
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Required';
+                                }
+                                if (value.length < 8 ||
+                                    !value.contains(RegExp(r'[A-Z]')) ||
+                                    !value.contains(RegExp(r'[a-z]')) ||
+                                    !value.contains(RegExp(r'[0-9]')) ||
+                                    !value.contains(
+                                      RegExp(r'[!@#$%^&*(),.?":{}|<>]'),
+                                    )) {
+                                  return 'Password does not meet criteria';
+                                }
+                                return null;
+                              },
+                            ),
+                            _buildPasswordValidationGuide(),
+                            AuthTextField(
+                              label: 'Confirm new password',
+                              hint: 'Re-enter new password',
+                              prefixIcon: LucideIcons.lock,
+                              controller: _confirmPasswordController,
+                              isPassword: _obscureConfirmPassword,
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscureConfirmPassword
+                                      ? LucideIcons.eyeOff
+                                      : LucideIcons.eye,
+                                  color: c.textSecondary,
+                                  size: 18,
+                                ),
+                                onPressed: () => setState(
+                                  () => _obscureConfirmPassword =
+                                      !_obscureConfirmPassword,
+                                ),
+                              ),
+                              validator: (value) =>
+                                  value == null || value.isEmpty
+                                      ? 'Required'
+                                      : null,
+                            ),
+                            const SizedBox(height: 22),
+                          ] else
+                            const SizedBox(height: 12),
+                          AuthButton(
+                            text: _isPinVerified
+                                ? 'Update password'
+                                : 'Verify PIN',
+                            isLoading: _isLoading,
+                            onPressed: _handleReset,
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                if (_isPinVerified) ...[
-                  AuthTextField(
-                    label: 'New Password',
-                    hint: 'Enter new password',
-                    prefixIcon: LucideIcons.lock,
-                    controller: _passwordController,
-                    isPassword: _obscurePassword,
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscurePassword ? LucideIcons.eyeOff : LucideIcons.eye,
-                        color: c.textSecondary,
-                        size: 20,
-                      ),
-                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) return 'Required';
-                      if (value.length < 8 ||
-                          !value.contains(RegExp(r'[A-Z]')) ||
-                          !value.contains(RegExp(r'[a-z]')) ||
-                          !value.contains(RegExp(r'[0-9]')) ||
-                          !value.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'))) {
-                        return 'Password does not meet criteria';
-                      }
-                      return null;
-                    },
-                  ),
-                  _buildPasswordValidationGuide(),
-                  AuthTextField(
-                    label: 'Confirm New Password',
-                    hint: 'Re-enter new password',
-                    prefixIcon: LucideIcons.lock,
-                    controller: _confirmPasswordController,
-                    isPassword: _obscureConfirmPassword,
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _obscureConfirmPassword ? LucideIcons.eyeOff : LucideIcons.eye,
-                        color: c.textSecondary,
-                        size: 20,
-                      ),
-                      onPressed: () => setState(() => _obscureConfirmPassword = !_obscureConfirmPassword),
-                    ),
-                    validator: (value) => value!.isEmpty ? 'Required' : null,
-                  ),
-                  const SizedBox(height: 32),
-                ],
-                AuthButton(
-                  text: _isPinVerified ? 'Update Password' : 'Verify PIN',
-                  isLoading: _isLoading,
-                  onPressed: _handleReset,
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -253,20 +300,20 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
     Widget buildValidationRow(String text, bool isMet) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2.0),
+        padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(
           children: [
             Icon(
-              isMet ? Icons.check_circle_outline : Icons.cancel_outlined,
-              color: isMet ? c.positive : c.danger,
-              size: 16,
+              isMet ? LucideIcons.checkCircle2 : LucideIcons.circle,
+              color: isMet ? c.positive : c.textMuted,
+              size: 14,
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 text,
                 style: TextStyle(
-                  color: isMet ? c.positive : c.danger,
+                  color: isMet ? c.positive : c.textSecondary,
                   fontSize: 12,
                   fontWeight: isMet ? FontWeight.w500 : FontWeight.normal,
                 ),
@@ -277,17 +324,24 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 8),
-        buildValidationRow('At least 8 characters', hasMinLength),
-        buildValidationRow('Contains an uppercase letter (A-Z)', hasUppercase),
-        buildValidationRow('Contains a lowercase letter (a-z)', hasLowercase),
-        buildValidationRow('Contains a number (0-9)', hasDigits),
-        buildValidationRow('Contains a symbol (!@#\$%...)', hasSpecialChar),
-        const SizedBox(height: 16),
-      ],
+    return Container(
+      margin: const EdgeInsets.only(top: 10, bottom: 16),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        border: Border.all(color: c.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          buildValidationRow('At least 8 characters', hasMinLength),
+          buildValidationRow('Contains an uppercase letter (A-Z)', hasUppercase),
+          buildValidationRow('Contains a lowercase letter (a-z)', hasLowercase),
+          buildValidationRow('Contains a number (0-9)', hasDigits),
+          buildValidationRow('Contains a symbol (!@#\$%...)', hasSpecialChar),
+        ],
+      ),
     );
   }
 }

@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/themes/app_theme.dart';
 import '../../../core/themes/seva_motion.dart';
+import '../../../core/utils/distance_helper.dart';
+import '../../../core/utils/seva_currency.dart';
 import '../../../data/models/search_suggestion.dart';
 import '../../../data/models/worker_search_result.dart';
+import '../../../providers/auth_provider.dart';
 import '../../../providers/search_provider.dart';
 import '../../../shared/widgets/seva_widgets.dart';
 
@@ -379,29 +383,56 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         .search(query, category: _selectedCategory, lat: _lat, lng: _lng);
   }
 
-  void _tapTrendingCategory(_CategoryOption cat) {
-    _controller.text = cat.label;
+  void _tapTrendingTrade(SevaTradeItem trade) {
+    _controller.text = trade.label;
     _focusNode.unfocus();
-    setState(() => _selectedCategory = cat.apiValue);
-    _addToRecent(cat.label);
+    final apiValue = trade.key.toUpperCase();
+    setState(() => _selectedCategory = apiValue);
+    _addToRecent(trade.label);
     ref
         .read(searchProvider.notifier)
-        .searchByCategory(cat.apiValue, lat: _lat, lng: _lng);
+        .searchByCategory(apiValue, lat: _effectiveLat, lng: _effectiveLng);
+  }
+
+  double? get _effectiveLat {
+    if (_lat != null) return _lat;
+    try {
+      return ref.read(authProvider).profileExtra.latitude;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  double? get _effectiveLng {
+    if (_lng != null) return _lng;
+    try {
+      return ref.read(authProvider).profileExtra.longitude;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.sevaColors;
     final searchState = ref.watch(searchProvider);
+    double? savedLat;
+    double? savedLng;
+    try {
+      final extra = ref.watch(authProvider.select((s) => s.profileExtra));
+      savedLat = extra.latitude;
+      savedLng = extra.longitude;
+    } catch (_) {}
+    final clientLat = _lat ?? savedLat;
+    final clientLng = _lng ?? savedLng;
+
     return Scaffold(
       backgroundColor: c.bodyBg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildTopBar(c),
-            Expanded(child: _buildBody(c, searchState)),
-          ],
-        ),
+      body: Column(
+        children: [
+          _buildTopBar(c),
+          Expanded(child: _buildBody(c, searchState, clientLat, clientLng)),
+        ],
       ),
     );
   }
@@ -409,77 +440,106 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget _buildTopBar(SevaLinkColors c) {
     return Container(
       decoration: BoxDecoration(
-        color: c.cardBg,
-        border: Border(bottom: BorderSide(color: c.border, width: 1)),
+        color: c.canopyBg,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
       ),
-      padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).pop(),
-            icon: Icon(LucideIcons.arrowLeft, size: 20, color: c.textPrimary),
-            tooltip: 'Back',
-          ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: c.cardBg2,
-                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                border: Border.all(color: c.border, width: 1),
-              ),
-              child: Row(
-                children: [
-                  Icon(LucideIcons.search, size: 18, color: c.textMuted),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _controller,
-                      focusNode: _focusNode,
-                      onChanged: _onQueryChanged,
-                      onSubmitted: _submitSearch,
-                      textInputAction: TextInputAction.search,
-                      style: TextStyle(fontSize: 15, color: c.textPrimary),
-                      decoration: InputDecoration(
-                        hintText: 'Search workers, services...',
-                        hintStyle: TextStyle(color: c.textMuted, fontSize: 14),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        filled: false,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 16, 14),
+          child: Row(
+            children: [
+              SevaTapScale(
+                onTap: () => Navigator.of(context).pop(),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2B2623),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFF3A332F),
+                      width: 1,
                     ),
                   ),
-                  if (_controller.text.isNotEmpty)
-                    GestureDetector(
-                      onTap: _clearSearch,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: c.textMuted.withValues(alpha: 0.25),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          LucideIcons.x,
-                          color: c.textPrimary,
-                          size: 12,
+                  child: const Icon(
+                    LucideIcons.arrowLeft,
+                    size: 18,
+                    color: Color(0xFFFAF8F5),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    color: c.cardBg,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: c.border, width: 1),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(LucideIcons.search, size: 18, color: c.accent),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _controller,
+                          focusNode: _focusNode,
+                          onChanged: _onQueryChanged,
+                          onSubmitted: _submitSearch,
+                          textInputAction: TextInputAction.search,
+                          style: TextStyle(fontSize: 14.5, color: c.textPrimary),
+                          decoration: InputDecoration(
+                            hintText: 'Search specialists or services...',
+                            hintStyle: TextStyle(
+                              color: c.textMuted,
+                              fontSize: 14,
+                            ),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
+                            isDense: true,
+                            contentPadding:
+                                const EdgeInsets.symmetric(vertical: 10),
+                          ),
                         ),
                       ),
-                    ),
-                ],
+                      if (_controller.text.isNotEmpty)
+                        GestureDetector(
+                          onTap: _clearSearch,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: c.insetWell,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              LucideIcons.x,
+                              color: c.textPrimary,
+                              size: 12,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildBody(SevaLinkColors c, SearchState state) {
+  Widget _buildBody(
+    SevaLinkColors c,
+    SearchState state,
+    double? clientLat,
+    double? clientLng,
+  ) {
     if (_focusNode.hasFocus &&
         state.suggestions.isNotEmpty &&
         _controller.text.isNotEmpty) {
@@ -495,26 +555,35 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         return _buildError(state.errorMessage ?? 'Unknown error');
       case SearchStatus.success:
         final filtered = _applyFilters(state.results);
-        return _buildResultsView(c, state.results, filtered, state.query);
+        return _buildResultsView(
+          c,
+          state.results,
+          filtered,
+          state.query,
+          clientLat,
+          clientLng,
+        );
     }
   }
 
   Widget _buildPreSearch(SevaLinkColors c) {
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       children: [
         if (_recentSearches.isNotEmpty) ...[
-          _sectionHeader(c, Icons.history_rounded, 'Recent searches'),
+          _sectionHeader(c, LucideIcons.history, 'Recent searches'),
           const SizedBox(height: 12),
           ..._recentSearches.map((q) => _recentItem(c, q)),
           const SizedBox(height: 24),
         ],
-        _sectionHeader(c, Icons.trending_up_rounded, 'Popular services'),
-        const SizedBox(height: 14),
+        _sectionHeader(c, LucideIcons.compass, 'Popular trades'),
+        const SizedBox(height: 12),
         Wrap(
-          spacing: 10,
+          spacing: 8,
           runSpacing: 10,
-          children: _kCategories.map((cat) => _trendingChip(c, cat)).toList(),
+          children: SevaTradeCatalog.all
+              .map((trade) => _trendingTradeChip(c, trade))
+              .toList(),
         ),
       ],
     );
@@ -564,23 +633,27 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _trendingChip(SevaLinkColors c, _CategoryOption cat) {
+  Widget _trendingTradeChip(SevaLinkColors c, SevaTradeItem trade) {
     return SevaTapScale(
-      onTap: () => _tapTrendingCategory(cat),
+      onTap: () => _tapTrendingTrade(trade),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         decoration: BoxDecoration(
           color: c.cardBg,
-          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(color: c.border),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(cat.icon, size: 15, color: c.accent),
-            const SizedBox(width: 7),
+            SvgPicture.asset(
+              trade.svgAsset,
+              width: 18,
+              height: 18,
+            ),
+            const SizedBox(width: 8),
             Text(
-              cat.label,
+              trade.label,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
@@ -683,10 +756,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     List<WorkerSearchResult> raw,
     List<WorkerSearchResult> filtered,
     String query,
+    double? clientLat,
+    double? clientLng,
   ) {
     return Column(
       children: [
         _buildFilterSortBar(c, raw.length, filtered.length),
+        _buildQuickTradeStrip(c),
         Divider(color: c.divider, height: 1),
         if (_activePanel == _ActivePanel.filters) ...[
           _buildFiltersPanel(c),
@@ -703,17 +779,90 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   itemCount: filtered.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (ctx, i) => _buildWorkerCard(c, filtered[i]),
+                  itemBuilder: (ctx, i) => _buildWorkerCard(
+                    c,
+                    filtered[i],
+                    clientLat,
+                    clientLng,
+                  ),
                 ),
         ),
       ],
     );
   }
 
+  Widget _buildQuickTradeStrip(SevaLinkColors c) {
+    return Container(
+      width: double.infinity,
+      color: c.cardBg,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            GestureDetector(
+              onTap: () {
+                setState(() => _selectedCategory = null);
+                ref.read(searchProvider.notifier).search(
+                      _controller.text,
+                      category: null,
+                      lat: _effectiveLat,
+                      lng: _effectiveLng,
+                    );
+              },
+              child: _filterChip(
+                c,
+                'All',
+                isActive: _selectedCategory == null,
+              ),
+            ),
+            const SizedBox(width: 8),
+            ..._kCategories.map(
+              (cat) => Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: GestureDetector(
+                  onTap: () {
+                    final next = _selectedCategory == cat.apiValue
+                        ? null
+                        : cat.apiValue;
+                    setState(() => _selectedCategory = next);
+                    ref.read(searchProvider.notifier).search(
+                          _controller.text,
+                          category: next,
+                          lat: _effectiveLat,
+                          lng: _effectiveLng,
+                        );
+                  },
+                  child: _filterChip(
+                    c,
+                    cat.label,
+                    isActive: _selectedCategory == cat.apiValue,
+                    icon: cat.icon,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  int get _activeFilterCount {
+    var count = 0;
+    if (_selectedCategory != null) count++;
+    if (_minRating != _MinRating.all) count++;
+    if (_priceBand != _PriceBand.any) count++;
+    if (_verifiedOnly) count++;
+    if (ref.read(searchProvider).isAvailableOnly) count++;
+    return count;
+  }
+
   Widget _buildFilterSortBar(SevaLinkColors c, int total, int shown) {
     final countText = shown == total
         ? '$shown result${shown == 1 ? '' : 's'}'
-        : '$shown of $total results';
+        : '$shown of $total';
+    final filterCount = _activeFilterCount;
 
     return Container(
       width: double.infinity,
@@ -723,14 +872,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         children: [
           Expanded(
             child: Wrap(
-              spacing: 10,
+              spacing: 8,
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 _ActionPill(
                   icon: LucideIcons.slidersHorizontal,
-                  label: 'Filters',
-                  isActive: _activePanel == _ActivePanel.filters,
+                  label: filterCount > 0 ? 'Filters ($filterCount)' : 'Filters',
+                  isActive:
+                      _activePanel == _ActivePanel.filters || filterCount > 0,
                   onTap: () {
                     _focusNode.unfocus();
                     setState(() {
@@ -743,7 +893,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 _ActionPill(
                   icon: LucideIcons.arrowUpDown,
                   label: _sortOption.shortLabel,
-                  isActive: _activePanel == _ActivePanel.sort,
+                  isActive: _activePanel == _ActivePanel.sort ||
+                      _sortOption != _SortOption.relevant,
                   onTap: () {
                     _focusNode.unfocus();
                     setState(() {
@@ -758,13 +909,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           const SizedBox(width: 8),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 120),
+            constraints: const BoxConstraints(maxWidth: 110),
             child: Text(
               countText,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 12.5,
                 color: c.textMuted,
                 fontWeight: FontWeight.w500,
                 fontFeatures: AppTheme.tabularFigures,
@@ -784,7 +935,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       letterSpacing: 0,
     );
 
-    return Flexible(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 290),
       child: SingleChildScrollView(
         child: Container(
           color: c.cardBg,
@@ -792,7 +944,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Category', style: labelStyle),
+              Text('Trade category', style: labelStyle),
               const SizedBox(height: 10),
               _buildCategoryChipsInline(c),
               const SizedBox(height: 16),
@@ -800,7 +952,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               const SizedBox(height: 10),
               _buildRatingRowInline(c),
               const SizedBox(height: 16),
-              Text('Hourly rate', style: labelStyle),
+              Text('Rate range', style: labelStyle),
               const SizedBox(height: 10),
               _buildPriceGridInline(c),
               const SizedBox(height: 16),
@@ -823,9 +975,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             setState(() {
               _selectedCategory = null;
             });
-            ref
-                .read(searchProvider.notifier)
-                .search(_controller.text, category: null, lat: _lat, lng: _lng);
+            ref.read(searchProvider.notifier).search(
+                  _controller.text,
+                  category: null,
+                  lat: _effectiveLat,
+                  lng: _effectiveLng,
+                );
           },
           child: _filterChip(c, 'All', isActive: _selectedCategory == null),
         ),
@@ -840,8 +995,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               ref.read(searchProvider.notifier).search(
                     _controller.text,
                     category: nextCategory,
-                    lat: _lat,
-                    lng: _lng,
+                    lat: _effectiveLat,
+                    lng: _effectiveLng,
                   );
             },
             child: _filterChip(
@@ -865,10 +1020,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return AnimatedContainer(
       duration: SevaMotion.fast,
       curve: SevaMotion.easeOut,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
       decoration: BoxDecoration(
-        color: isActive ? c.accent : c.cardBg,
-        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        color: isActive ? c.accent : c.cardBg2,
+        borderRadius: BorderRadius.circular(999),
         border: Border.all(
           color: isActive ? c.accent : c.border,
           width: 1,
@@ -888,7 +1043,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           Text(
             label,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 12.5,
               fontWeight: FontWeight.w500,
               color: isActive ? Colors.white : c.textPrimary,
             ),
@@ -915,8 +1070,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             curve: SevaMotion.easeOut,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: active ? c.accent : c.cardBg,
-              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              color: active ? c.accent : c.cardBg2,
+              borderRadius: BorderRadius.circular(999),
               border: Border.all(
                 color: active ? c.accent : c.border,
                 width: 1,
@@ -936,7 +1091,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 Text(
                   r.label,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w500,
                     color: active ? Colors.white : c.textPrimary,
                   ),
@@ -983,12 +1138,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       child: AnimatedContainer(
         duration: SevaMotion.fast,
         curve: SevaMotion.easeOut,
-        constraints: const BoxConstraints(minHeight: 42),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: active ? c.accent : c.cardBg,
-          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          color: active ? c.accent : c.cardBg2,
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: active ? c.accent : c.border,
             width: 1,
@@ -1000,7 +1155,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 12.5,
             fontWeight: FontWeight.w500,
             color: active ? Colors.white : c.textPrimary,
           ),
@@ -1034,9 +1189,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             label: 'Available now',
             active: isAvailableOnly,
             onTap: () {
-              ref
-                  .read(searchProvider.notifier)
-                  .toggleAvailabilityFilter(lat: _lat, lng: _lng);
+              ref.read(searchProvider.notifier).toggleAvailabilityFilter(
+                    lat: _effectiveLat,
+                    lng: _effectiveLng,
+                  );
             },
           ),
         ),
@@ -1056,11 +1212,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       child: AnimatedContainer(
         duration: SevaMotion.fast,
         curve: SevaMotion.easeOut,
-        constraints: const BoxConstraints(minHeight: 42),
+        constraints: const BoxConstraints(minHeight: 40),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: active ? c.accent : c.cardBg,
-          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          color: active ? c.accent : c.cardBg2,
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: active ? c.accent : c.border,
             width: 1,
@@ -1071,7 +1227,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           children: [
             Icon(
               icon,
-              size: 15,
+              size: 14,
               color: active ? Colors.white : c.textSecondary,
             ),
             const SizedBox(width: 6),
@@ -1081,7 +1237,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                   color: active ? Colors.white : c.textPrimary,
                 ),
@@ -1094,7 +1250,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Widget _buildSortPanel(SevaLinkColors c) {
-    return Flexible(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 240),
       child: SingleChildScrollView(
         child: Container(
           color: c.cardBg,
@@ -1142,12 +1299,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       child: AnimatedContainer(
         duration: SevaMotion.fast,
         curve: SevaMotion.easeOut,
-        constraints: const BoxConstraints(minHeight: 42),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        constraints: const BoxConstraints(minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: active ? c.accent : c.cardBg2,
-          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: active ? c.accent : c.border,
             width: 1,
@@ -1159,7 +1316,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 12.5,
             fontWeight: FontWeight.w500,
             color: active ? Colors.white : c.textPrimary,
           ),
@@ -1168,89 +1325,182 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  Widget _buildWorkerCard(SevaLinkColors c, WorkerSearchResult worker) {
+  String? _formatWorkerDistance(
+    WorkerSearchResult worker,
+    double? clientLat,
+    double? clientLng,
+  ) {
+    final computed = DistanceHelper.formatDistanceKm(
+      clientLat,
+      clientLng,
+      worker.latitude,
+      worker.longitude,
+    );
+    if (computed != null) return computed;
+
+    final km = worker.distanceKm;
+    if (km == null || !km.isFinite || km <= 0) return null;
+    if (km < 0.1) return '< 0.1 km';
+    if (km < 10.0) return '${km.toStringAsFixed(1)} km';
+    return '${km.round()} km';
+  }
+
+  Widget _buildWorkerCard(
+    SevaLinkColors c,
+    WorkerSearchResult worker,
+    double? clientLat,
+    double? clientLng,
+  ) {
+    final distanceLabel =
+        _formatWorkerDistance(worker, clientLat, clientLng);
+    final rateText = worker.hourlyRate > 0
+        ? SevaCurrency.formatLkr(worker.hourlyRate)
+        : 'Quote';
+    final rateUnit = worker.hourlyRate > 0
+        ? SevaCurrency.formatRateUnit(worker.rateType)
+        : 'on request';
+
     return SevaCard(
-      onTap: () => _showWorkerDetails(context, worker),
+      onTap: () => _showWorkerDetails(context, worker, distanceLabel),
+      padding: const EdgeInsets.all(14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SevaAvatar(
             imageUrl: worker.imageUrl,
             name: worker.name,
-            radius: 28,
+            radius: 26,
             verified: worker.isVerified,
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
-                      child: Text(
-                        worker.name,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: c.textPrimary,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (worker.hourlyRate > 0) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        'Rs. ${worker.hourlyRate}',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: c.accent,
-                          fontFeatures: AppTheme.tabularFigures,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        '${worker.profession} • ${worker.experienceYears} yrs exp',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: c.textSecondary,
-                          fontWeight: FontWeight.w400,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            worker.name,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w600,
+                              color: c.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 5),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: c.surface2,
+                                  borderRadius:
+                                      BorderRadius.circular(AppTheme.radiusTag),
+                                  border: Border.all(color: c.border),
+                                ),
+                                child: Text(
+                                  worker.profession,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                              ),
+                              SevaStatusBadge(
+                                label:
+                                    worker.isAvailable ? 'Available' : 'Busy',
+                                tone: worker.isAvailable
+                                    ? SevaStatusTone.positive
+                                    : SevaStatusTone.neutral,
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 8),
-                    SevaStatusBadge(
-                      label: worker.isAvailable ? 'Available' : 'Busy',
-                      tone: worker.isAvailable
-                          ? SevaStatusTone.positive
-                          : SevaStatusTone.neutral,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          rateText,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: c.accent,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                        Text(
+                          rateUnit,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: c.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                if (worker.location.isNotEmpty) ...[
-                  const SizedBox(height: 6),
+                if (worker.location.isNotEmpty || distanceLabel != null) ...[
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Icon(LucideIcons.mapPin, size: 13, color: c.textMuted),
                       const SizedBox(width: 4),
-                      Expanded(
+                      Flexible(
                         child: Text(
-                          worker.location,
-                          style: TextStyle(fontSize: 12, color: c.textMuted),
+                          worker.location.isNotEmpty
+                              ? worker.location
+                              : 'Nearby',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: c.textSecondary,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      if (distanceLabel != null) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: c.insetWell,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            distanceLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: c.textPrimary,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -1268,11 +1518,26 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         fontFeatures: AppTheme.tabularFigures,
                       ),
                     ),
-                    if (worker.hourlyRate > 0) ...[
-                      const Spacer(),
-                      Text(
-                        'per hour',
-                        style: TextStyle(fontSize: 11, color: c.textMuted),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${worker.experienceYears} yrs exp',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: c.textMuted,
+                        ),
+                      ),
+                    ),
+                    if (worker.isVerified) ...[
+                      const SizedBox(width: 6),
+                      const Flexible(
+                        child: SevaStatusBadge(
+                          label: 'Verified',
+                          tone: SevaStatusTone.positive,
+                          icon: LucideIcons.shieldCheck,
+                        ),
                       ),
                     ],
                   ],
@@ -1285,8 +1550,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     );
   }
 
-  void _showWorkerDetails(BuildContext context, WorkerSearchResult worker) {
+  void _showWorkerDetails(
+    BuildContext context,
+    WorkerSearchResult worker,
+    String? distanceLabel,
+  ) {
     final c = context.sevaColors;
+    final rateLabel = worker.hourlyRate > 0
+        ? SevaCurrency.formatRate(worker.hourlyRate, worker.rateType)
+        : 'Quote on request';
+    final locationLabel = distanceLabel != null && worker.location.isNotEmpty
+        ? '${worker.location} ($distanceLabel)'
+        : (worker.location.isNotEmpty
+            ? worker.location
+            : (distanceLabel ?? 'Not specified'));
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1339,12 +1617,25 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                               color: c.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            worker.profession,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: c.textSecondary,
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.surface2,
+                              borderRadius:
+                                  BorderRadius.circular(AppTheme.radiusTag),
+                              border: Border.all(color: c.border),
+                            ),
+                            child: Text(
+                              worker.profession,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: c.textSecondary,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -1384,7 +1675,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 const SizedBox(height: 20),
                 Divider(color: c.divider, height: 1),
                 const SizedBox(height: 16),
-                _detailRow(c, LucideIcons.mapPin, 'Location', worker.location),
+                _detailRow(c, LucideIcons.mapPin, 'Location', locationLabel),
                 const SizedBox(height: 12),
                 _detailRow(
                   c,
@@ -1396,23 +1687,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 _detailRow(
                   c,
                   LucideIcons.creditCard,
-                  'Hourly rate',
-                  'Rs. ${worker.hourlyRate} / hour',
+                  'Rate',
+                  rateLabel,
                 ),
                 const SizedBox(height: 24),
                 Row(
                   children: [
                     Expanded(
                       child: SevaButton(
-                        label: 'Close',
-                        variant: SevaButtonVariant.secondary,
-                        onPressed: () => Navigator.pop(context),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: SevaButton(
                         label: 'Message',
+                        variant: SevaButtonVariant.secondary,
                         icon: LucideIcons.messageSquare,
                         onPressed: () {
                           Navigator.pop(context);
@@ -1420,6 +1704,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             '/client/chat/${worker.id}',
                             extra: {'name': worker.name},
                           );
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: SevaButton(
+                        label: 'View profile',
+                        icon: LucideIcons.user,
+                        onPressed: () {
+                          Navigator.pop(context);
+                          context.push('/client/worker/${worker.id}');
                         },
                       ),
                     ),
@@ -1546,8 +1841,8 @@ class _ActionPill extends StatelessWidget {
         curve: SevaMotion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isActive ? c.accent : c.cardBg,
-          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          color: isActive ? c.accent : c.cardBg2,
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: isActive ? c.accent : c.border,
             width: 1,

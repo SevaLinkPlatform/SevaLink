@@ -192,10 +192,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/client/jobs/post',
-        pageBuilder: (context, state) => SevaMotion.fadeSlidePage(
-          key: state.pageKey,
-          child: const PostJobScreen(),
-        ),
+        pageBuilder: (context, state) {
+          final extra = state.extra as Map<String, dynamic>?;
+          return SevaMotion.fadeSlidePage(
+            key: state.pageKey,
+            child: PostJobScreen(
+              initialCategory: extra?['category'] as String?,
+              invitedWorkerId: (extra?['invitedWorkerId'] as num?)?.toInt(),
+              invitedWorkerName: extra?['invitedWorkerName'] as String?,
+            ),
+          );
+        },
       ),
       GoRoute(
         path: '/client/jobs/:jobId/timeline',

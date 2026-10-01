@@ -7,6 +7,11 @@ final clientJobsRepositoryProvider = Provider<ClientJobsRepository>((ref) {
   return ClientJobsRepository(dioClient);
 });
 
+final jobCategoriesProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final repository = ref.watch(clientJobsRepositoryProvider);
+  return await repository.getCategories();
+});
+
 final clientJobStatsProvider = FutureProvider.family<Map<String, dynamic>, int>((ref, clientId) async {
   final repository = ref.watch(clientJobsRepositoryProvider);
   return await repository.getJobStats(clientId);

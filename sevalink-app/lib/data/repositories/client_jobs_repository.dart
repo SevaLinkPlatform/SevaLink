@@ -1,11 +1,33 @@
 import 'package:dio/dio.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/network/dio_client.dart';
+import '../../shared/widgets/seva_trade_catalog.dart';
 
 class ClientJobsRepository {
   final DioClient _dioClient;
 
   ClientJobsRepository(this._dioClient);
+
+  Future<List<Map<String, dynamic>>> getCategories() async {
+    try {
+      final response = await _dioClient.dio.get('/categories');
+      if (response.statusCode == 200 && response.data is List) {
+        return List<Map<String, dynamic>>.from(
+          (response.data as List).map(
+            (item) => Map<String, dynamic>.from(item as Map),
+          ),
+        );
+      }
+    } catch (_) {}
+    return [
+      for (var i = 0; i < SevaTradeCatalog.all.length; i++)
+        {
+          'id': i + 1,
+          'name': SevaTradeCatalog.all[i].label,
+          'key': SevaTradeCatalog.all[i].key,
+        },
+    ];
+  }
 
   Future<Map<String, dynamic>> getJobStats(int clientId) async {
     try {

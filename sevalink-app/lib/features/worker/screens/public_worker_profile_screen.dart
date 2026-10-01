@@ -1,15 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/constants/api_endpoints.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../core/utils/distance_helper.dart';
+import '../../../core/utils/seva_currency.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../shared/widgets/seva_widgets.dart';
 
 class PublicWorkerProfileScreen extends ConsumerStatefulWidget {
   final int workerId;
-  const PublicWorkerProfileScreen({super.key, required this.workerId});
+  final Map<String, dynamic>? initialWorker;
+  final List<dynamic>? initialReviews;
+
+  const PublicWorkerProfileScreen({
+    super.key,
+    required this.workerId,
+    this.initialWorker,
+    this.initialReviews,
+  });
 
   @override
   ConsumerState<PublicWorkerProfileScreen> createState() =>
@@ -26,7 +37,13 @@ class _PublicWorkerProfileScreenState
   @override
   void initState() {
     super.initState();
-    _fetchWorker();
+    if (widget.initialWorker != null) {
+      _worker = widget.initialWorker;
+      _reviews = widget.initialReviews ?? const [];
+      _isLoading = false;
+    } else {
+      _fetchWorker();
+    }
   }
 
   Future<void> _fetchWorker() async {
@@ -68,7 +85,7 @@ class _PublicWorkerProfileScreenState
     if (_isLoading) {
       return Scaffold(
         backgroundColor: c.bodyBg,
-        appBar: const SevaAppBar(title: 'Worker profile', showBack: true),
+        appBar: const SevaAppBar(title: 'Specialist profile', showBack: true),
         body: Center(child: CircularProgressIndicator(color: c.accent)),
       );
     }
@@ -76,7 +93,7 @@ class _PublicWorkerProfileScreenState
     if (_error != null || _worker == null) {
       return Scaffold(
         backgroundColor: c.bodyBg,
-        appBar: const SevaAppBar(title: 'Worker profile', showBack: true),
+        appBar: const SevaAppBar(title: 'Specialist profile', showBack: true),
         body: SevaEmptyState(
           icon: LucideIcons.alertCircle,
           title: 'Could not load profile',
@@ -94,15 +111,19 @@ class _PublicWorkerProfileScreenState
     }
 
     final user = _worker!['user'] as Map<String, dynamic>? ?? {};
-    final name = user['fullName'] ?? 'Worker';
-    final phone = user['phoneNumber'] ?? '';
-    final location = user['location'] ?? '';
-    final email = user['email'] ?? '';
+    final workerUserId = (user['id'] as num?)?.toInt();
+    final name = (user['fullName'] ?? 'Specialist').toString();
+    final firstName = name.trim().isEmpty
+        ? 'Specialist'
+        : name.trim().split(RegExp(r'\s+')).first;
+    final phone = (user['phoneNumber'] ?? '').toString();
+    final location = (user['location'] ?? '').toString();
+    final email = (user['email'] ?? '').toString();
     final avatarUrl = user['profileImageUrl'] as String?;
 
-    final rating = (_worker!['rating'] ?? 0.0).toDouble();
-    final totalJobs = _worker!['totalJobs'] ?? 0;
-    final bio = _worker!['bio'] ?? '';
+    final rating = (_worker!['rating'] as num?)?.toDouble() ?? 0.0;
+    final totalJobs = (_worker!['totalJobs'] as num?)?.toInt() ?? 0;
+    final bio = (_worker!['bio'] ?? '').toString();
     final experienceYears = () {
       final rawExp = _worker!['experienceYears'] as num?;
       if (rawExp != null && rawExp.toInt() > 0) {
@@ -115,58 +136,87 @@ class _PublicWorkerProfileScreenState
       }
       return 1;
     }();
-    final skills = (_worker!['skills'] ?? '') as String;
-    final hourlyRateVal = _worker!['hourlyRate'];
-    final hourlyRate = hourlyRateVal != null ? hourlyRateVal.toString() : '';
+    final skills = (_worker!['skills'] ?? '').toString();
+    final hourlyRateNum = (_worker!['hourlyRate'] as num?) ?? 0;
+    final rateType = (_worker!['rateType'] as String?)?.trim();
     final categoryName = (_worker!['category'] is Map)
-        ? (_worker!['category']['name'] ?? '')
+        ? (_worker!['category']['name'] ?? '').toString()
         : '';
+
+    final workerLat = (_worker!['latitude'] as num?)?.toDouble();
+    final workerLng = (_worker!['longitude'] as num?)?.toDouble();
+    double? clientLat;
+    double? clientLng;
+    try {
+      final extra = ref.watch(authProvider.select((s) => s.profileExtra));
+      clientLat = extra.latitude;
+      clientLng = extra.longitude;
+    } catch (_) {}
+    final distanceLabel = DistanceHelper.formatDistanceKm(
+      clientLat,
+      clientLng,
+      workerLat,
+      workerLng,
+    );
+
+    final reviewCountDisplay =
+        _reviews.isNotEmpty ? _reviews.length : totalJobs;
 
     return Scaffold(
       backgroundColor: c.bodyBg,
-      appBar: const SevaAppBar(title: 'Worker profile', showBack: true),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+        padding: const EdgeInsets.only(bottom: 24),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SevaCard(
-              padding: const EdgeInsets.all(18),
+            SevaCanopyHeader(
+              showBack: true,
+              onBack: () => Navigator.of(context).maybePop(),
+              greeting: name,
+              subtitle: categoryName.isNotEmpty
+                  ? categoryName
+                  : 'Verified specialist',
+              locationLabel: location.isNotEmpty
+                  ? (distanceLabel != null
+                      ? '$location · $distanceLabel'
+                      : location)
+                  : distanceLabel,
+              trailingAction: SevaAvatar(
+                imageUrl: avatarUrl,
+                name: name,
+                radius: 26,
+                verified: true,
+              ),
+              overlappingBottom: _buildStatsBar(
+                c,
+                experienceYears: experienceYears,
+                totalJobs: totalJobs,
+                hourlyRateNum: hourlyRateNum,
+                rateType: rateType,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
               child: Column(
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SevaAvatar(
-                        imageUrl: avatarUrl,
-                        name: name,
-                        radius: 36,
-                        verified: true,
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                  SevaCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Text(
-                              name,
-                              style: TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.w600,
-                                color: c.textPrimary,
-                              ),
-                            ),
-                            if (categoryName.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              SevaStatusBadge(
-                                label: categoryName,
-                                tone: SevaStatusTone.accent,
-                              ),
-                            ],
-                            const SizedBox(height: 8),
                             Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(LucideIcons.star,
-                                    color: c.warning, size: 15),
+                                Icon(
+                                  LucideIcons.star,
+                                  color: c.warning,
+                                  size: 15,
+                                ),
                                 const SizedBox(width: 4),
                                 Text(
                                   rating.toStringAsFixed(1),
@@ -177,11 +227,178 @@ class _PublicWorkerProfileScreenState
                                     fontFeatures: AppTheme.tabularFigures,
                                   ),
                                 ),
+                                const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
-                                    ' ($totalJobs reviews)',
+                                    '($reviewCountDisplay ${reviewCountDisplay == 1 ? 'review' : 'reviews'})',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 13,
+                                      color: c.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SevaStatusBadge(
+                              label: 'Verified',
+                              tone: SevaStatusTone.positive,
+                              icon: LucideIcons.shieldCheck,
+                            ),
+                            if (distanceLabel != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: c.insetWell,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  distanceLabel,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: c.textPrimary,
+                                    fontFeatures: AppTheme.tabularFigures,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        if (phone.isNotEmpty ||
+                            (workerUserId != null && workerUserId > 0)) ...[
+                          const SizedBox(height: 12),
+                          Divider(height: 1, color: c.divider),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              if (phone.isNotEmpty)
+                                Expanded(
+                                  child: SevaButton(
+                                    label: 'Call',
+                                    icon: LucideIcons.phone,
+                                    variant: SevaButtonVariant.secondary,
+                                    height: 42,
+                                    onPressed: () => _callWorker(phone),
+                                  ),
+                                ),
+                              if (phone.isNotEmpty &&
+                                  workerUserId != null &&
+                                  workerUserId > 0)
+                                const SizedBox(width: 10),
+                              if (workerUserId != null && workerUserId > 0)
+                                Expanded(
+                                  child: SevaButton(
+                                    label: 'Message',
+                                    icon: LucideIcons.messageSquare,
+                                    variant: SevaButtonVariant.secondary,
+                                    height: 42,
+                                    onPressed: () => context.push(
+                                      '/client/chat/$workerUserId',
+                                      extra: {'name': name},
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (skills.isNotEmpty) ...[
+                    _buildSection(
+                      c,
+                      'Skills',
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: skills
+                            .split(',')
+                            .map((s) => s.trim())
+                            .where((s) => s.isNotEmpty)
+                            .map(
+                              (s) => Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: c.cardBg2,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: c.border),
+                                ),
+                                child: Text(
+                                  s,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: c.textPrimary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  if (bio.isNotEmpty) ...[
+                    _buildSection(
+                      c,
+                      'About',
+                      Text(
+                        bio,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: c.textSecondary,
+                          height: 1.6,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  if (email.isNotEmpty || phone.isNotEmpty) ...[
+                    _buildSection(
+                      c,
+                      'Contact',
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (phone.isNotEmpty)
+                            Row(
+                              children: [
+                                Icon(LucideIcons.phone, color: c.accent, size: 16),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    phone,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: c.textSecondary,
+                                      fontFeatures: AppTheme.tabularFigures,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          if (phone.isNotEmpty && email.isNotEmpty)
+                            const SizedBox(height: 10),
+                          if (email.isNotEmpty)
+                            Row(
+                              children: [
+                                Icon(LucideIcons.mail, color: c.accent, size: 16),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    email,
+                                    style: TextStyle(
+                                      fontSize: 14,
                                       color: c.textSecondary,
                                     ),
                                     maxLines: 1,
@@ -190,188 +407,129 @@ class _PublicWorkerProfileScreenState
                                 ),
                               ],
                             ),
-                            if (location.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  Icon(LucideIcons.mapPin,
-                                      size: 13, color: c.textMuted),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      location,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: c.textSecondary,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                  if (phone.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    Divider(height: 1, color: c.divider),
+                    ),
                     const SizedBox(height: 14),
-                    SevaButton(
-                      label: 'Call $phone',
-                      icon: LucideIcons.phone,
-                      onPressed: () => _callWorker(phone),
-                    ),
                   ],
+                  if (_reviews.isNotEmpty) ...[
+                    _buildRatingSummaryCard(c),
+                    const SizedBox(height: 14),
+                  ],
+                  _buildReviewsSection(c),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                _buildStatCard(
-                  c,
-                  LucideIcons.briefcase,
-                  '$experienceYears yrs',
-                  'Experience',
-                ),
-                const SizedBox(width: 10),
-                _buildStatCard(
-                  c,
-                  LucideIcons.checkCircle2,
-                  '$totalJobs',
-                  'Jobs done',
-                ),
-                if (hourlyRate.isNotEmpty) ...[
-                  const SizedBox(width: 10),
-                  _buildStatCard(
-                    c,
-                    LucideIcons.wallet,
-                    'Rs.$hourlyRate/hr',
-                    'Rate',
-                  ),
-                ],
-              ],
+          ],
+        ),
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          decoration: BoxDecoration(
+            color: c.cardBg,
+            border: Border(top: BorderSide(color: c.border, width: 1)),
+          ),
+          child: SevaButton(
+            label: 'Request quote from $firstName',
+            icon: LucideIcons.filePlus,
+            onPressed: () {
+              context.push(
+                '/client/jobs/post',
+                extra: {
+                  'category': categoryName,
+                  'invitedWorkerId': widget.workerId,
+                  'invitedWorkerName': name,
+                },
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStatsBar(
+    SevaLinkColors c, {
+    required int experienceYears,
+    required int totalJobs,
+    required num hourlyRateNum,
+    required String? rateType,
+  }) {
+    final rateValue = hourlyRateNum > 0
+        ? SevaCurrency.formatLkr(hourlyRateNum)
+        : 'Quote';
+    final rateLabel = hourlyRateNum > 0
+        ? SevaCurrency.formatRateUnit(rateType)
+        : 'on request';
+
+    return SevaCard(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            _buildStatColumn(
+              c,
+              icon: LucideIcons.briefcase,
+              value: '$experienceYears yrs',
+              label: 'Experience',
             ),
-            const SizedBox(height: 14),
-            if (skills.isNotEmpty) ...[
-              _buildSection(
-                c,
-                'Skills',
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: skills
-                      .split(',')
-                      .map((s) => s.trim())
-                      .where((s) => s.isNotEmpty)
-                      .map(
-                        (s) => Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: c.cardBg2,
-                            borderRadius:
-                                BorderRadius.circular(AppTheme.radiusTag),
-                            border: Border.all(color: c.border),
-                          ),
-                          child: Text(
-                            s,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: c.textPrimary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      )
-                      .toList(),
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-            if (bio.isNotEmpty) ...[
-              _buildSection(
-                c,
-                'About',
-                Text(
-                  bio,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: c.textSecondary,
-                    height: 1.6,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-            if (email.isNotEmpty) ...[
-              _buildSection(
-                c,
-                'Contact',
-                Row(
-                  children: [
-                    Icon(LucideIcons.mail, color: c.accent, size: 17),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        email,
-                        style: TextStyle(fontSize: 14, color: c.textSecondary),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
-            if (_reviews.isNotEmpty) ...[
-              _buildRatingSummaryCard(c),
-              const SizedBox(height: 14),
-            ],
-            _buildReviewsSection(c),
+            VerticalDivider(width: 12, thickness: 1, color: c.divider),
+            _buildStatColumn(
+              c,
+              icon: LucideIcons.checkCircle2,
+              value: '$totalJobs',
+              label: 'Jobs done',
+            ),
+            VerticalDivider(width: 12, thickness: 1, color: c.divider),
+            _buildStatColumn(
+              c,
+              icon: LucideIcons.wallet,
+              value: rateValue,
+              label: rateLabel,
+              highlight: hourlyRateNum > 0,
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildStatCard(
-    SevaLinkColors c,
-    IconData icon,
-    String value,
-    String label,
-  ) {
+  Widget _buildStatColumn(
+    SevaLinkColors c, {
+    required IconData icon,
+    required String value,
+    required String label,
+    bool highlight = false,
+  }) {
     return Expanded(
-      child: SevaCard(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-        child: Column(
-          children: [
-            Icon(icon, color: c.accent, size: 20),
-            const SizedBox(height: 6),
-            Text(
-              value,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-                color: c.textPrimary,
-                fontFeatures: AppTheme.tabularFigures,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: c.accent, size: 17),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: 13.5,
+              color: highlight ? c.accent : c.textPrimary,
+              fontFeatures: AppTheme.tabularFigures,
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(fontSize: 11, color: c.textMuted),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 11, color: c.textMuted),
+          ),
+        ],
       ),
     );
   }

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/themes/app_theme.dart';
 import '../../../core/themes/seva_motion.dart';
+import '../../../core/utils/seva_currency.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/client_jobs_provider.dart';
 import '../../../shared/widgets/seva_widgets.dart';
@@ -21,7 +23,7 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
     with WidgetsBindingObserver {
   final int _currentNavIndex = 1;
   int _selectedTabIndex = 0;
-  final List<String> _statusFilters = [
+  final List<String> _statusFilters = const [
     'OPEN',
     'ASSIGNED',
     'COMPLETED',
@@ -78,6 +80,7 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
     try {
       final date = DateTime.parse(dateStr);
       final diff = DateTime.now().difference(date);
+      if (diff.inMinutes < 1) return 'Just now';
       if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
       if (diff.inHours < 24) return '${diff.inHours}h ago';
       if (diff.inDays < 7) return '${diff.inDays}d ago';
@@ -95,15 +98,11 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
       final c = context.sevaColors;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Job post deleted'),
+          content: const Text('Job post removed'),
           backgroundColor: c.positive,
         ),
       );
-      final user = ref.read(authProvider).user;
-      if (user != null) {
-        ref.invalidate(clientJobStatsProvider(user.id));
-        ref.invalidate(clientJobsProvider);
-      }
+      _refreshJobs();
     } catch (e) {
       if (!mounted) return;
       final c = context.sevaColors;
@@ -127,7 +126,7 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
           style: TextStyle(color: c.textPrimary),
         ),
         content: Text(
-          'Are you sure you want to permanently remove this job post? This will delete all associated quotations and progress.',
+          'Are you sure you want to permanently remove this job post? This will remove all associated quotations and progress.',
           style: TextStyle(color: c.textSecondary),
         ),
         actions: [
@@ -149,6 +148,20 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
         ],
       ),
     );
+  }
+
+  String _formatBudgetRange(dynamic rawMin, dynamic rawMax) {
+    final minVal = (rawMin as num?)?.toDouble();
+    final maxVal = (rawMax as num?)?.toDouble();
+    if ((minVal == null || minVal <= 0) && (maxVal == null || maxVal <= 0)) {
+      return 'Budget flexible';
+    }
+    final low = minVal ?? maxVal ?? 0;
+    final high = maxVal ?? minVal ?? 0;
+    if (high <= low) {
+      return SevaCurrency.formatLkr(low);
+    }
+    return '${SevaCurrency.formatLkr(low)} – ${SevaCurrency.formatLkr(high)}';
   }
 
   @override
@@ -194,16 +207,31 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
-            child: IconButton(
-              onPressed: () => context.push('/client/jobs/post'),
-              tooltip: 'Post a job',
-              icon: Container(
-                padding: const EdgeInsets.all(6),
+            child: SevaTapScale(
+              onTap: () => context.push('/client/jobs/post'),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
                   color: c.accentSoft,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: c.accent.withValues(alpha: 0.25)),
                 ),
-                child: Icon(LucideIcons.plus, color: c.accent, size: 18),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(LucideIcons.plus, color: c.accent, size: 15),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Post',
+                      style: TextStyle(
+                        color: c.accent,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -214,7 +242,7 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
           // Summary Stats Row
           Container(
             color: c.cardBg,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: statsAsync.when(
               data: (stats) => Row(
                 children: [
@@ -227,11 +255,8 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: _buildStatSquare(
-                      c,
-                      '${stats['active'] ?? 0}',
-                      'Active',
-                    ),
+                    child:
+                        _buildStatSquare(c, '${stats['active'] ?? 0}', 'Active'),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -246,7 +271,7 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
                     child: Padding(
                       padding: EdgeInsets.only(right: i == 3 ? 0 : 8),
                       child: const SevaSkeleton(
-                        height: 64,
+                        height: 60,
                         radius: AppTheme.radiusControl,
                       ),
                     ),
@@ -268,21 +293,22 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
           ),
           Divider(height: 1, color: c.border),
 
-          // Status Filter Tabs
+          // Stadium Filter Tabs
           Container(
             color: c.cardBg,
+            width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _buildTabItem(c, 0, 'Open', null),
+                  _buildStadiumTab(c, 0, 'Open', LucideIcons.sparkles),
                   const SizedBox(width: 8),
-                  _buildTabItem(c, 1, 'In progress', null),
+                  _buildStadiumTab(c, 1, 'In progress', LucideIcons.clock),
                   const SizedBox(width: 8),
-                  _buildTabItem(c, 2, 'Completed', LucideIcons.checkCircle2),
+                  _buildStadiumTab(c, 2, 'Completed', LucideIcons.checkCircle2),
                   const SizedBox(width: 8),
-                  _buildTabItem(c, 3, 'Cancelled', LucideIcons.x),
+                  _buildStadiumTab(c, 3, 'Cancelled', LucideIcons.xCircle),
                 ],
               ),
             ),
@@ -291,7 +317,7 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
 
           // Count Row
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -302,7 +328,7 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w600,
                         color: c.textSecondary,
                         fontFeatures: AppTheme.tabularFigures,
@@ -312,33 +338,40 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
                       'Loading...',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 14, color: c.textMuted),
+                      style: TextStyle(fontSize: 13.5, color: c.textMuted),
                     ),
                     error: (_, _) => Text(
                       '0 jobs',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 14, color: c.textMuted),
+                      style: TextStyle(fontSize: 13.5, color: c.textMuted),
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 SevaTapScale(
                   onTap: _refreshJobs,
-                  child: Text(
-                    'Refresh',
-                    style: TextStyle(
-                      color: c.accent,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.refreshCw, size: 13, color: c.accent),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Refresh',
+                        style: TextStyle(
+                          color: c.accent,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
 
-          // Job List with AnimatedSwitcher on tab changes
+          // Job List
           Expanded(
             child: AnimatedSwitcher(
               duration: SevaMotion.medium,
@@ -348,18 +381,7 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
                 key: ValueKey(_selectedTabIndex),
                 child: jobsAsync.when(
                   data: (jobs) => jobs.isEmpty
-                      ? SevaEmptyState(
-                          icon: LucideIcons.briefcase,
-                          title: 'No jobs found',
-                          message: _selectedTabIndex == 0
-                              ? 'Post a job to start receiving quotes from workers.'
-                              : 'Jobs in this category will appear here.',
-                          actionLabel:
-                              _selectedTabIndex == 0 ? 'Post a job' : null,
-                          onAction: _selectedTabIndex == 0
-                              ? () => context.push('/client/jobs/post')
-                              : null,
-                        )
+                      ? _buildEmptyState(c)
                       : RefreshIndicator(
                           color: c.accent,
                           onRefresh: () async => _refreshJobs(),
@@ -410,9 +432,56 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
     );
   }
 
+  Widget _buildEmptyState(SevaLinkColors c) {
+    final isOpenTab = _selectedTabIndex == 0;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SevaIllustration.emptyRequests(height: 118),
+            const SizedBox(height: 14),
+            Text(
+              isOpenTab ? 'No open jobs yet' : 'No jobs in this tab',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: c.textPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              isOpenTab
+                  ? 'Post a job to receive quotes from verified specialists nearby.'
+                  : 'Jobs matching this stage will appear here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: c.textSecondary,
+                fontSize: 13.5,
+                height: 1.4,
+              ),
+            ),
+            if (isOpenTab) ...[
+              const SizedBox(height: 16),
+              SevaButton(
+                label: 'Post a job',
+                icon: LucideIcons.plus,
+                fullWidth: false,
+                height: 44,
+                onPressed: () => context.push('/client/jobs/post'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildStatSquare(SevaLinkColors c, String value, String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
       decoration: BoxDecoration(
         color: c.cardBg2,
         borderRadius: BorderRadius.circular(AppTheme.radiusControl),
@@ -424,7 +493,7 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
             value,
             style: TextStyle(
               color: c.textPrimary,
-              fontSize: 18,
+              fontSize: 17,
               fontWeight: FontWeight.w600,
               fontFeatures: AppTheme.tabularFigures,
             ),
@@ -436,7 +505,7 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: c.textSecondary,
-              fontSize: 12,
+              fontSize: 11.5,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -445,41 +514,40 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
     );
   }
 
-  Widget _buildTabItem(
+  Widget _buildStadiumTab(
     SevaLinkColors c,
     int index,
     String title,
-    IconData? icon,
+    IconData icon,
   ) {
     final isSelected = _selectedTabIndex == index;
-    return GestureDetector(
+    return SevaTapScale(
       onTap: () => setState(() => _selectedTabIndex = index),
       child: AnimatedContainer(
         duration: SevaMotion.fast,
         curve: SevaMotion.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? c.accentSoft : c.cardBg2,
-          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          color: isSelected ? c.accent : c.cardBg2,
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: isSelected ? c.accent : c.border,
             width: 1,
           ),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[
-              Icon(
-                icon,
-                size: 14,
-                color: isSelected ? c.accent : c.textMuted,
-              ),
-              const SizedBox(width: 6),
-            ],
+            Icon(
+              icon,
+              size: 14,
+              color: isSelected ? Colors.white : c.textMuted,
+            ),
+            const SizedBox(width: 6),
             Text(
               title,
               style: TextStyle(
-                color: isSelected ? c.accent : c.textSecondary,
+                color: isSelected ? Colors.white : c.textSecondary,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                 fontSize: 13,
               ),
@@ -492,16 +560,30 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
 
   Widget _buildJobCard(SevaLinkColors c, Map<String, dynamic> job) {
     final status = (job['status'] ?? 'OPEN').toString();
-    final urgency = (job['urgency'] ?? 'FLEXIBLE').toString();
-    final budgetMin = job['budgetMin'];
-    final budgetMax = job['budgetMax'];
+    final urgency = (job['urgency'] ?? 'FLEXIBLE').toString().toUpperCase();
+    final categoryName = (job['categoryName'] ?? 'General').toString();
     final quoteCount = (job['quoteCount'] as num?)?.toInt() ?? 0;
+    final lowestQuotePrice = (job['lowestQuotePrice'] as num?)?.toDouble();
+    final agreedPrice = (job['agreedPrice'] as num?)?.toDouble();
+    final assignedWorkerName = job['assignedWorkerName']?.toString();
+    final assignedWorkerAvatar = job['assignedWorkerAvatar']?.toString();
+    final quoteWorkerNames = (job['quoteWorkerNames'] as List?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const <String>[];
+    final quoteWorkerAvatars = (job['quoteWorkerAvatars'] as List?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const <String>[];
     final createdAt = job['createdAt']?.toString();
     final timeAgoText = _timeAgo(createdAt);
+    final budgetText = _formatBudgetRange(job['budgetMin'], job['budgetMax']);
+    final trade = SevaTradeCatalog.match(categoryName);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SevaCard(
+        padding: const EdgeInsets.all(16),
         onTap: () {
           if (job['id'] != null) {
             if (status == 'OPEN') {
@@ -517,18 +599,61 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: c.cardBg2,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: SvgPicture.asset(trade.svgAsset),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    job['title'] ?? 'Untitled job',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: c.textPrimary,
-                      height: 1.3,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        (job['title'] ?? 'Untitled job').toString(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                          height: 1.25,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            categoryName,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: c.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          if (timeAgoText.isNotEmpty)
+                            Text(
+                              '• $timeAgoText',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textMuted,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 SevaStatusBadge.fromStatus(status),
                 PopupMenuButton<String>(
                   icon: Icon(
@@ -540,7 +665,9 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
                   constraints: const BoxConstraints(),
                   onSelected: (value) {
                     if (value == 'delete' && job['id'] != null) {
-                      _showDeleteConfirmationDialog(job['id']);
+                      _showDeleteConfirmationDialog(
+                        (job['id'] as num).toInt(),
+                      );
                     }
                   },
                   itemBuilder: (context) => [
@@ -558,15 +685,6 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              job['categoryName'] ?? 'General',
-              style: TextStyle(
-                fontSize: 13,
-                color: c.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
             if ((job['description'] ?? '').toString().isNotEmpty) ...[
               const SizedBox(height: 10),
               Text(
@@ -576,112 +694,256 @@ class _ClientJobsScreenState extends ConsumerState<ClientJobsScreen>
                 style: TextStyle(
                   fontSize: 13,
                   color: c.textSecondary,
-                  height: 1.45,
+                  height: 1.4,
                 ),
               ),
             ],
-            if (urgency == 'URGENT') ...[
-              const SizedBox(height: 10),
-              const SevaStatusBadge(
-                label: 'Urgent',
-                tone: SevaStatusTone.danger,
-              ),
-            ],
-            const SizedBox(height: 14),
-            Divider(color: c.divider, height: 1),
             const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
-                  flex: 3,
-                  child: Text(
-                    (budgetMin != null || budgetMax != null)
-                        ? 'Rs. ${_formatBudget(budgetMin ?? 0)} - Rs. ${_formatBudget(budgetMax ?? budgetMin ?? 0)}'
-                        : 'Budget flexible',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: c.accent,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: AppTheme.tabularFigures,
-                    ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: c.cardBg2,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: c.border),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  flex: 2,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (timeAgoText.isNotEmpty) ...[
-                        Flexible(
-                          child: Text(
-                            timeAgoText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: c.textMuted,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
+                      Icon(LucideIcons.wallet, size: 13, color: c.accent),
+                      const SizedBox(width: 5),
                       Flexible(
-                        child: GestureDetector(
-                          onTap: () {
-                            if (job['id'] != null) {
-                              context.push(
-                                '/client/jobs/${job['id']}/quotes',
-                                extra: job,
-                              );
-                            }
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.accentSoft,
-                              borderRadius:
-                                  BorderRadius.circular(AppTheme.radiusTag),
-                            ),
-                            child: Text(
-                              '$quoteCount quote${quoteCount == 1 ? '' : 's'}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: c.accent,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                fontFeatures: AppTheme.tabularFigures,
-                              ),
-                            ),
+                        child: Text(
+                          budgetText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: c.textPrimary,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppTheme.tabularFigures,
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
+                if (urgency == 'URGENT')
+                  const SevaStatusBadge(
+                    label: 'Urgent',
+                    tone: SevaStatusTone.danger,
+                    icon: LucideIcons.zap,
+                  ),
               ],
             ),
+            const SizedBox(height: 12),
+            if (status == 'OPEN')
+              _buildQuotePreviewStrip(
+                c: c,
+                job: job,
+                quoteCount: quoteCount,
+                lowestQuotePrice: lowestQuotePrice,
+                workerNames: quoteWorkerNames,
+                workerAvatars: quoteWorkerAvatars,
+              )
+            else if (assignedWorkerName != null &&
+                assignedWorkerName.trim().isNotEmpty)
+              _buildAssignedWorkerStrip(
+                c: c,
+                workerName: assignedWorkerName,
+                workerAvatar: assignedWorkerAvatar,
+                agreedPrice: agreedPrice,
+              ),
           ],
         ),
       ),
     );
   }
 
-  String _formatBudget(dynamic amount) {
-    if (amount == null) return '0';
-    final numVal = amount is double ? amount.toInt() : (amount as num).toInt();
-    if (numVal >= 1000) {
-      return '${(numVal / 1000).toStringAsFixed(numVal % 1000 == 0 ? 0 : 1)}K'
-          .replaceAll('.0K', ',000');
-    }
-    return numVal.toString();
+  Widget _buildQuotePreviewStrip({
+    required SevaLinkColors c,
+    required Map<String, dynamic> job,
+    required int quoteCount,
+    required double? lowestQuotePrice,
+    required List<String> workerNames,
+    required List<String> workerAvatars,
+  }) {
+    final avatarCount = quoteCount.clamp(0, 3);
+    final hasQuotes = quoteCount > 0;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: hasQuotes ? c.accentSoft : c.cardBg2,
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        border: Border.all(
+          color: hasQuotes ? c.accent.withValues(alpha: 0.28) : c.border,
+        ),
+      ),
+      child: Row(
+        children: [
+          if (hasQuotes && avatarCount > 0) ...[
+            SizedBox(
+              width: 24.0 + (avatarCount - 1) * 14.0,
+              height: 24,
+              child: Stack(
+                children: List.generate(avatarCount, (i) {
+                  final avatarUrl =
+                      i < workerAvatars.length ? workerAvatars[i] : '';
+                  final name = i < workerNames.length ? workerNames[i] : 'S';
+                  return Positioned(
+                    left: i * 14.0,
+                    child: SevaAvatar(
+                      imageUrl: avatarUrl,
+                      name: name,
+                      radius: 12,
+                    ),
+                  );
+                }),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ] else ...[
+            Icon(
+              hasQuotes ? LucideIcons.fileText : LucideIcons.clock,
+              size: 15,
+              color: hasQuotes ? c.accent : c.textMuted,
+            ),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  hasQuotes
+                      ? '$quoteCount quote${quoteCount == 1 ? '' : 's'} received'
+                      : 'Waiting for quotes',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: hasQuotes ? c.textPrimary : c.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: AppTheme.tabularFigures,
+                  ),
+                ),
+                if (hasQuotes &&
+                    lowestQuotePrice != null &&
+                    lowestQuotePrice > 0)
+                  Text(
+                    'From ${SevaCurrency.formatLkr(lowestQuotePrice)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: c.accent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                hasQuotes ? 'Review' : 'View',
+                style: TextStyle(
+                  color: hasQuotes ? c.accent : c.textSecondary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(
+                LucideIcons.chevronRight,
+                size: 15,
+                color: hasQuotes ? c.accent : c.textMuted,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAssignedWorkerStrip({
+    required SevaLinkColors c,
+    required String workerName,
+    String? workerAvatar,
+    double? agreedPrice,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: c.cardBg2,
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        children: [
+          SevaAvatar(
+            imageUrl: workerAvatar,
+            name: workerName,
+            radius: 14,
+            verified: true,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  workerName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: c.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (agreedPrice != null && agreedPrice > 0)
+                  Text(
+                    SevaCurrency.formatLkr(agreedPrice),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: c.accent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Track',
+                style: TextStyle(
+                  color: c.accent,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(LucideIcons.chevronRight, size: 15, color: c.accent),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }

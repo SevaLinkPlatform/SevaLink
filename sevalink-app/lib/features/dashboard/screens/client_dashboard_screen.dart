@@ -6,6 +6,7 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/themes/app_theme.dart';
 import '../../../core/themes/seva_motion.dart';
+import '../../../core/utils/distance_helper.dart';
 import '../../../core/utils/location_helper.dart';
 import '../../../core/utils/seva_currency.dart';
 import '../../../providers/auth_provider.dart';
@@ -242,7 +243,7 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
               const SizedBox(height: 24),
               _buildServiceCategories(c),
               const SizedBox(height: 26),
-              _buildTopRatedWorkers(c),
+              _buildVerifiedSpecialists(c, latitude, longitude),
               const SizedBox(height: 26),
               _buildTrustBanner(c),
               const SizedBox(height: 32),
@@ -730,11 +731,15 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
     );
   }
 
-  Widget _buildTopRatedWorkers(SevaLinkColors c) {
+  Widget _buildVerifiedSpecialists(
+    SevaLinkColors c,
+    double? clientLat,
+    double? clientLng,
+  ) {
     final topWorkersAsync = ref.watch(topWorkersProvider);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -744,7 +749,7 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'Top rated workers',
+                  'Verified specialists',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -812,7 +817,7 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: SevaEmptyState(
                 icon: LucideIcons.alertTriangle,
-                title: 'Unable to load workers',
+                title: 'Unable to load specialists',
                 message: 'Check your connection and try again.',
                 actionLabel: 'Retry',
                 onAction: () => ref.invalidate(topWorkersProvider),
@@ -824,14 +829,14 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: SevaEmptyState(
                     icon: LucideIcons.users,
-                    title: 'No workers available yet',
-                    message: 'Search by category or post a job to receive quotes.',
-                    actionLabel: 'Search workers',
+                    title: 'No specialists available yet',
+                    message: 'Search by trade or post a job to receive quotes.',
+                    actionLabel: 'Search specialists',
                     onAction: () => _openSearch(),
                   ),
                 );
               }
-              return _buildWorkerList(c, workersList);
+              return _buildWorkerList(c, workersList, clientLat, clientLng);
             },
           ),
         ],
@@ -839,7 +844,32 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
     );
   }
 
-  Widget _buildWorkerList(SevaLinkColors c, List<WorkerProfile> workers) {
+  String? _formatWorkerDistance(
+    WorkerProfile worker,
+    double? clientLat,
+    double? clientLng,
+  ) {
+    final computed = DistanceHelper.formatDistanceKm(
+      clientLat,
+      clientLng,
+      worker.latitude,
+      worker.longitude,
+    );
+    if (computed != null) return computed;
+
+    final km = worker.distanceKm;
+    if (km == null || !km.isFinite || km <= 0) return null;
+    if (km < 0.1) return '< 0.1 km';
+    if (km < 10.0) return '${km.toStringAsFixed(1)} km';
+    return '${km.round()} km';
+  }
+
+  Widget _buildWorkerList(
+    SevaLinkColors c,
+    List<WorkerProfile> workers,
+    double? clientLat,
+    double? clientLng,
+  ) {
     return ListView.separated(
       padding: EdgeInsets.zero,
       physics: const NeverScrollableScrollPhysics(),
@@ -848,125 +878,178 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
       separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final worker = workers[index];
+        final distanceLabel =
+            _formatWorkerDistance(worker, clientLat, clientLng);
+        final rateText = worker.hourlyRate > 0
+            ? SevaCurrency.formatLkr(worker.hourlyRate)
+            : 'Quote';
+        final rateUnit = worker.hourlyRate > 0
+            ? SevaCurrency.formatRateUnit(worker.rateType)
+            : 'on request';
+
         return SevaCard(
           onTap: () {
             if (worker.id != 0) {
               context.push('/client/worker/${worker.id}');
             }
           },
+          padding: const EdgeInsets.all(14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SevaAvatar(
                 imageUrl: worker.imageUrl,
                 name: worker.name,
-                radius: 28,
+                radius: 26,
                 verified: worker.isVerified,
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Text(
-                            worker.name,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: c.textPrimary,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Rs. ${worker.hourlyRate}',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: c.accent,
-                            fontFeatures: AppTheme.tabularFigures,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            worker.profession,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: c.textSecondary,
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'per hour',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: c.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Flexible(
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Icon(
-                                LucideIcons.star,
-                                color: c.warning,
-                                size: 15,
-                              ),
-                              const SizedBox(width: 5),
-                              Flexible(
-                                child: Text(
-                                  worker.rating.toStringAsFixed(1),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                    color: c.textPrimary,
-                                    fontFeatures: AppTheme.tabularFigures,
-                                  ),
+                              Text(
+                                worker.name,
+                                style: TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
                                 ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              const SizedBox(width: 4),
-                              Flexible(
+                              const SizedBox(height: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: c.surface2,
+                                  borderRadius:
+                                      BorderRadius.circular(AppTheme.radiusTag),
+                                  border: Border.all(color: c.border),
+                                ),
                                 child: Text(
-                                  '(${worker.reviewCount})',
+                                  worker.profession,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: c.textMuted,
-                                    fontSize: 13,
-                                    fontFeatures: AppTheme.tabularFigures,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                    color: c.textSecondary,
                                   ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        if (worker.isVerified) ...[
-                          const SizedBox(width: 8),
+                        const SizedBox(width: 8),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              rateText,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                                color: c.accent,
+                                fontFeatures: AppTheme.tabularFigures,
+                              ),
+                            ),
+                            Text(
+                              rateUnit,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: c.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    if (worker.location.isNotEmpty || distanceLabel != null) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(
+                            LucideIcons.mapPin,
+                            size: 13,
+                            color: c.textMuted,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              worker.location.isNotEmpty
+                                  ? worker.location
+                                  : 'Nearby',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ),
+                          if (distanceLabel != null) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: c.insetWell,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                distanceLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
+                                  fontFeatures: AppTheme.tabularFigures,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 9),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.star,
+                              color: c.warning,
+                              size: 14,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              worker.rating.toStringAsFixed(1),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                color: c.textPrimary,
+                                fontFeatures: AppTheme.tabularFigures,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (worker.isVerified)
                           const Flexible(
                             child: SevaStatusBadge(
                               label: 'Verified',
@@ -974,7 +1057,6 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
                               icon: LucideIcons.shieldCheck,
                             ),
                           ),
-                        ],
                       ],
                     ),
                   ],
@@ -989,7 +1071,7 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
 
   Widget _buildTrustBanner(SevaLinkColors c) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20.0),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: SevaCard(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -1022,7 +1104,7 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            _buildTrustRow(c, 'All workers are background verified'),
+            _buildTrustRow(c, 'All specialists are background verified'),
             const SizedBox(height: 10),
             _buildTrustRow(c, 'Dual-confirmed payment protection'),
             const SizedBox(height: 10),

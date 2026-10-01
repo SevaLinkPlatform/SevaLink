@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../core/utils/distance_helper.dart';
+import '../../../core/utils/location_helper.dart';
+import '../../../core/utils/seva_currency.dart';
 import '../../../data/models/quotation_model.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/client_jobs_provider.dart';
@@ -39,8 +42,7 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
 
       final user = ref.read(authProvider).user;
       if (user != null) {
-        final clientId = user.id;
-        ref.invalidate(clientJobStatsProvider(clientId));
+        ref.invalidate(clientJobStatsProvider(user.id));
         ref.invalidate(clientJobsProvider);
       }
 
@@ -70,8 +72,7 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
 
       final user = ref.read(authProvider).user;
       if (user != null) {
-        final clientId = user.id;
-        ref.invalidate(clientJobStatsProvider(clientId));
+        ref.invalidate(clientJobStatsProvider(user.id));
         ref.invalidate(clientJobsProvider);
       }
 
@@ -91,26 +92,140 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
   Widget build(BuildContext context) {
     final c = context.sevaColors;
     final quote = widget.quotation;
-    final formatter = RegExp(r'\B(?=(\d{3})+(?!\d))');
-    final formattedPrice = quote.proposedPrice
-        .toInt()
-        .toString()
-        .replaceAllMapped(formatter, (m) => ',');
+    final profileExtra = ref.watch(authProvider).profileExtra;
+    final formattedPrice = SevaCurrency.formatLkr(quote.proposedPrice);
+    final distanceLabel = DistanceHelper.formatDistanceKm(
+      profileExtra.latitude,
+      profileExtra.longitude,
+      quote.workerLatitude,
+      quote.workerLongitude,
+    );
+    final fallbackLocation = getApproximateLocation(quote.workerLocation);
+    final locationLabel = distanceLabel ??
+        (fallbackLocation.isNotEmpty
+            ? fallbackLocation
+            : quote.workerLocation);
 
     return Scaffold(
       backgroundColor: c.bodyBg,
       appBar: SevaAppBar(
         title: 'Quote details',
+        subtitle: quote.jobTitle.isNotEmpty ? quote.jobTitle : null,
         showBack: true,
         onBack: () => context.pop(),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // Worker Profile Card
+            // Quoted Amount Highlight Card
             SevaCard(
-              padding: const EdgeInsets.all(20),
+              color: c.accentSoft,
+              borderColor: c.accent.withValues(alpha: 0.3),
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          'Quoted amount',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: c.accent,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const SevaStatusBadge(
+                        label: 'Payment protected',
+                        tone: SevaStatusTone.positive,
+                        icon: LucideIcons.shieldCheck,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        formattedPrice,
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                          color: c.textPrimary,
+                          fontFeatures: AppTheme.tabularFigures,
+                        ),
+                      ),
+                      Text(
+                        'per task',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: c.textSecondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 6,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(LucideIcons.clock, color: c.accent, size: 15),
+                          const SizedBox(width: 5),
+                          Text(
+                            quote.eta.isNotEmpty
+                                ? quote.eta
+                                : 'Flexible completion',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: c.textPrimary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (locationLabel.isNotEmpty)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.mapPin,
+                              color: c.textSecondary,
+                              size: 15,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              locationLabel,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: c.textSecondary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Specialist Summary Card
+            SevaCard(
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -120,18 +235,20 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                       SevaAvatar(
                         imageUrl: quote.workerAvatar,
                         name: quote.workerName,
-                        radius: 32,
+                        radius: 28,
                         verified: true,
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               quote.workerName,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 18,
+                                fontSize: 17,
                                 fontWeight: FontWeight.w600,
                                 color: c.textPrimary,
                               ),
@@ -139,136 +256,99 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                             const SizedBox(height: 2),
                             Text(
                               quote.workerProfession,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: 13.5,
                                 color: c.textSecondary,
                               ),
                             ),
                             const SizedBox(height: 8),
-                            Row(
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                Icon(
-                                  LucideIcons.star,
-                                  color: c.warning,
-                                  size: 16,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  quote.workerRating.toStringAsFixed(1),
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: c.textPrimary,
-                                    fontFeatures: AppTheme.tabularFigures,
-                                  ),
-                                ),
-                                Flexible(
-                                  child: Text(
-                                    ' (${quote.workerReviewCount} reviews)',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: c.textMuted,
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      LucideIcons.star,
+                                      color: c.warning,
+                                      size: 14,
                                     ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (quote.workerLocation.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  Icon(
-                                    LucideIcons.mapPin,
-                                    color: c.textMuted,
-                                    size: 14,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      quote.workerLocation,
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      quote.workerRating.toStringAsFixed(1),
                                       style: TextStyle(
                                         fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                        color: c.textPrimary,
+                                        fontFeatures: AppTheme.tabularFigures,
+                                      ),
+                                    ),
+                                    Text(
+                                      ' (${quote.workerReviewCount})',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
                                         color: c.textMuted,
                                       ),
                                     ),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      LucideIcons.briefcase,
+                                      color: c.textMuted,
+                                      size: 14,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${quote.workerExperienceYears} yrs',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        color: c.textSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (quote.workerTotalJobs > 0)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        LucideIcons.checkCircle2,
+                                        color: c.positive,
+                                        size: 14,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '${quote.workerTotalJobs} jobs',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: c.textSecondary,
+                                          fontFeatures: AppTheme.tabularFigures,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            ],
+                              ],
+                            ),
                           ],
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  Divider(color: c.divider, height: 1),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Icon(LucideIcons.briefcase, color: c.accent, size: 18),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Experience: ',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: c.textPrimary,
-                        ),
-                      ),
-                      Flexible(
-                        child: Text(
-                          '${quote.workerExperienceYears} years',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: c.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (quote.workerTotalJobs > 0) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(
-                          LucideIcons.checkCircle2,
-                          color: c.positive,
-                          size: 18,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Jobs completed: ',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                        Flexible(
-                          child: Text(
-                            '${quote.workerTotalJobs}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: c.textSecondary,
-                              fontFeatures: AppTheme.tabularFigures,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                   if (quote.workerSkills.isNotEmpty) ...[
                     const SizedBox(height: 14),
+                    Divider(color: c.divider, height: 1),
+                    const SizedBox(height: 12),
                     Text(
                       'Skills',
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: c.textPrimary,
                       ),
@@ -277,7 +357,11 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: quote.workerSkills.split(',').map((skill) {
+                      children: quote.workerSkills
+                          .split(',')
+                          .map((s) => s.trim())
+                          .where((s) => s.isNotEmpty)
+                          .map((skill) {
                         return Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
@@ -291,7 +375,7 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                             border: Border.all(color: c.border),
                           ),
                           child: Text(
-                            skill.trim(),
+                            skill,
                             style: TextStyle(
                               fontSize: 12,
                               color: c.textSecondary,
@@ -303,11 +387,11 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                     ),
                   ],
                   if (quote.workerBio.isNotEmpty) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     Text(
                       'About',
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: c.textPrimary,
                       ),
@@ -318,161 +402,69 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         color: c.textSecondary,
-                        height: 1.5,
+                        height: 1.45,
                       ),
                     ),
                   ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Quoted Amount Card
-            SevaCard(
-              color: c.accentSoft,
-              borderColor: c.accent.withValues(alpha: 0.3),
-              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-              child: Column(
-                children: [
-                  Text(
-                    'Quoted amount',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: c.accent,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Rs. $formattedPrice',
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w700,
-                      color: c.textPrimary,
-                      fontFeatures: AppTheme.tabularFigures,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(LucideIcons.clock, color: c.accent, size: 15),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          'Estimated time: ${quote.eta}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: c.textSecondary,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Completion Time Info
-            SevaCard(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+                  const SizedBox(height: 14),
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: c.cardBg2,
-                          borderRadius: BorderRadius.circular(
-                            AppTheme.radiusTag,
-                          ),
-                        ),
-                        child: Icon(
-                          LucideIcons.calendar,
-                          color: c.textSecondary,
-                          size: 18,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Completion time',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: c.textMuted,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              quote.eta,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                                color: c.textPrimary,
-                              ),
-                            ),
-                          ],
+                        child: SevaButton(
+                          label: 'Message',
+                          icon: LucideIcons.messageSquare,
+                          variant: SevaButtonVariant.secondary,
+                          height: 42,
+                          onPressed: () {
+                            context.push(
+                              '/client/chat/${quote.workerUserId}',
+                              extra: {'name': quote.workerName},
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: SevaButton(
+                          label: 'View profile',
+                          icon: LucideIcons.user,
+                          variant: SevaButtonVariant.secondary,
+                          height: 42,
+                          onPressed: () {
+                            context.push('/client/worker/${quote.workerId}');
+                          },
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'The worker estimates this job will be completed in approximately ${quote.eta}.',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: c.textSecondary,
-                      height: 1.45,
-                    ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 14),
 
-            // Message Info
+            // Message from Worker Card
             SevaCard(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: c.accentSoft,
-                          borderRadius: BorderRadius.circular(
-                            AppTheme.radiusTag,
+                      Icon(LucideIcons.messageSquare, color: c.accent, size: 17),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Proposal note',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: c.textPrimary,
                           ),
-                        ),
-                        child: Icon(
-                          LucideIcons.messageSquare,
-                          color: c.accent,
-                          size: 18,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        'Message from worker',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: c.textPrimary,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
@@ -483,20 +475,22 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                       ),
                     ),
                     child: Text(
-                      '"${quote.message}"',
+                      quote.message.trim().isNotEmpty
+                          ? '"${quote.message.trim()}"'
+                          : 'No additional notes provided.',
                       style: TextStyle(
                         color: c.textSecondary,
-                        fontSize: 14,
-                        height: 1.5,
+                        fontSize: 13.5,
+                        height: 1.45,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
-            // Action Buttons
+            // Decision Action Buttons
             if (quote.status == 'ACCEPTED')
               Container(
                 width: double.infinity,
@@ -504,6 +498,7 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                 decoration: BoxDecoration(
                   color: c.positiveBg,
                   borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                  border: Border.all(color: c.positive.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -528,6 +523,7 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                 decoration: BoxDecoration(
                   color: c.dangerBg,
                   borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                  border: Border.all(color: c.danger.withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -567,9 +563,9 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                   ),
                 ],
               ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
 
-            // Note
+            // Protection Note
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -577,40 +573,25 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                 borderRadius: BorderRadius.circular(AppTheme.radiusControl),
                 border: Border.all(color: c.border),
               ),
-              child: RichText(
-                text: TextSpan(
-                  style: TextStyle(
-                    color: c.textSecondary,
-                    fontSize: 13,
-                    height: 1.45,
-                  ),
-                  children: [
-                    TextSpan(
-                      text: 'Note: ',
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(LucideIcons.info, size: 16, color: c.textMuted),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Accepting notifies the specialist immediately and unlocks live route tracking and dual-confirmed payment protection.',
                       style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        color: c.textPrimary,
+                        color: c.textSecondary,
+                        fontSize: 12.5,
+                        height: 1.45,
                       ),
                     ),
-                    const TextSpan(
-                      text:
-                          'Once you accept this quote, the worker will be notified and you can track the job progress. You can also chat with the worker to discuss further details.',
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
-
-            SevaButton(
-              label: 'View full worker profile',
-              icon: LucideIcons.user,
-              variant: SevaButtonVariant.secondary,
-              onPressed: () {
-                context.push('/client/worker/${quote.workerId}');
-              },
-            ),
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
           ],
         ),
       ),

@@ -210,10 +210,23 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
     }
   }
 
+  String _timeOfDayGreeting(String fullName, {DateTime? now}) {
+    final hour = (now ?? DateTime.now()).hour;
+    final period = hour < 12
+        ? 'morning'
+        : (hour < 17 ? 'afternoon' : 'evening');
+    final trimmed = fullName.trim();
+    if (trimmed.isEmpty) {
+      return 'Good $period';
+    }
+    final firstName = trimmed.split(RegExp(r'\s+')).first;
+    return 'Good $period, $firstName';
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.sevaColors;
-    String displayFullName = 'SevaLink User';
+    String displayFullName = '';
     String displayLocation = 'Set your location';
     double? latitude;
     double? longitude;
@@ -235,7 +248,6 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
     }
 
     final notificationState = ref.watch(notificationProvider);
-    final hasNewNotifications = notificationState.unreadCount > 0;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -251,15 +263,16 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildHeader(
-                c,
-                displayFullName,
-                displayLocation,
-                hasNewNotifications,
-                latitude,
-                longitude,
+              SevaCanopyHeader(
+                greeting: _timeOfDayGreeting(displayFullName),
+                locationLabel: displayLocation,
+                onLocationTap: () => _pickLocation(latitude, longitude),
+                notificationCount: notificationState.unreadCount,
+                onNotificationTap: () =>
+                    _scaffoldKey.currentState?.openEndDrawer(),
+                overlappingBottom: _buildOverlappingSearchBar(c),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
               _buildQuickActionCards(c),
               const SizedBox(height: 28),
               _buildServiceCategories(c),
@@ -281,155 +294,37 @@ class _ClientDashboardScreenState extends ConsumerState<ClientDashboardScreen> {
     );
   }
 
-  Widget _buildHeader(
-    SevaLinkColors c,
-    String userName,
-    String userLocation,
-    bool hasNewNotifications,
-    double? latitude,
-    double? longitude,
-  ) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: c.cardBg,
-        border: Border(bottom: BorderSide(color: c.border, width: 1)),
-      ),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        userName,
-                        style: TextStyle(
-                          color: c.textPrimary,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.3,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      InkWell(
-                        onTap: () => _pickLocation(latitude, longitude),
-                        borderRadius: BorderRadius.circular(AppTheme.radiusTag),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                LucideIcons.mapPin,
-                                color: c.accent,
-                                size: 15,
-                              ),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  userLocation,
-                                  style: TextStyle(
-                                    color: c.textSecondary,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(
-                                LucideIcons.chevronRight,
-                                color: c.textMuted,
-                                size: 14,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                SevaTapScale(
-                  onTap: () => _scaffoldKey.currentState?.openEndDrawer(),
-                  child: Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: c.cardBg2,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: c.border, width: 1),
-                    ),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      clipBehavior: Clip.none,
-                      children: [
-                        Icon(
-                          LucideIcons.bell,
-                          color: c.textPrimary,
-                          size: 20,
-                        ),
-                        if (hasNewNotifications)
-                          Positioned(
-                            top: 8,
-                            right: 9,
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: c.accent,
-                                shape: BoxShape.circle,
-                                border: Border.all(color: c.cardBg2, width: 1.5),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+  Widget _buildOverlappingSearchBar(SevaLinkColors c) {
+    return SevaTapScale(
+      onTap: () => _openSearch(),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 50),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: c.cardBg,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: c.border, width: 1),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: context.isDark ? 0.28 : 0.07),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
             ),
-            const SizedBox(height: 16),
-            SevaTapScale(
-              onTap: () => _openSearch(),
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 48),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: c.cardBg2,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                  border: Border.all(color: c.border, width: 1),
-                ),
-                child: Row(
-                  children: [
-                    Icon(LucideIcons.search, color: c.textMuted, size: 18),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Search for services or workers...',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: c.textMuted,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                    ),
-                  ],
+          ],
+        ),
+        child: Row(
+          children: [
+            Icon(LucideIcons.search, color: c.accent, size: 18),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Search trades or specialists...',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: c.textMuted,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w400,
                 ),
               ),
             ),

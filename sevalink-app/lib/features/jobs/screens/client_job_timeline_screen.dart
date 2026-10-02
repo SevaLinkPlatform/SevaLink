@@ -27,6 +27,8 @@ class ClientJobTimelineScreen extends ConsumerStatefulWidget {
 class _ClientJobTimelineScreenState
     extends ConsumerState<ClientJobTimelineScreen> {
   bool _isLoading = true;
+  bool _isConfirmingArrival = false;
+  bool _isConfirmingPayment = false;
   String? _error;
   Map<String, dynamic>? _jobDetails;
   List<dynamic> _timeline = [];
@@ -316,12 +318,44 @@ class _ClientJobTimelineScreenState
     }
   }
 
+  Future<void> _confirmArrival() async {
+    setState(() => _isConfirmingArrival = true);
+    try {
+      final dio = ref.read(dioClientProvider).dio;
+      await dio.put(
+        '/jobs/detail/${widget.jobId}/timeline',
+        queryParameters: {
+          'status': 'WORKER_ARRIVED',
+          'note': 'Arrival confirmed by customer',
+        },
+      );
+      await _fetchData(background: true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Worker arrival confirmed'),
+          backgroundColor: context.sevaColors.positive,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to confirm arrival: $e'),
+          backgroundColor: context.sevaColors.danger,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isConfirmingArrival = false);
+    }
+  }
+
   Future<void> _confirmPayment() async {
-    setState(() => _isLoading = true);
+    setState(() => _isConfirmingPayment = true);
     try {
       final dio = ref.read(dioClientProvider).dio;
       await dio.post('/jobs/${widget.jobId}/confirm-payment');
-      await _fetchData();
+      await _fetchData(background: true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -337,7 +371,8 @@ class _ClientJobTimelineScreenState
           backgroundColor: context.sevaColors.danger,
         ),
       );
-      setState(() => _isLoading = false);
+    } finally {
+      if (mounted) setState(() => _isConfirmingPayment = false);
     }
   }
 
@@ -562,7 +597,7 @@ class _ClientJobTimelineScreenState
               _buildPaymentStatusCard(c, clientConfirmed, workerConfirmed),
               const SizedBox(height: 14),
             ],
-            _buildActions(c, jobStatus, hasArrived, isDone),
+            _buildActions(c, jobStatus, isEnRoute, hasArrived, isDone),
             const SizedBox(height: 32),
           ],
         ),
@@ -1318,6 +1353,7 @@ class _ClientJobTimelineScreenState
   Widget _buildActions(
     SevaLinkColors c,
     String status,
+    bool isEnRoute,
     bool hasArrived,
     bool isDone,
   ) {
@@ -1383,13 +1419,27 @@ class _ClientJobTimelineScreenState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (isEnRoute)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: SevaHoldButton(
+              label: 'Hold to confirm worker arrival',
+              holdingLabel: 'Keep holding to confirm...',
+              icon: LucideIcons.mapPin,
+              loading: _isConfirmingArrival,
+              onConfirmed: _confirmArrival,
+            ),
+          ),
         if (isDone && _jobDetails?['clientPaymentConfirmed'] != true)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: SevaButton(
-              label: 'Confirm payment received',
-              icon: LucideIcons.check,
-              onPressed: _confirmPayment,
+            child: SevaHoldButton(
+              label: 'Hold to confirm payment',
+              holdingLabel: 'Keep holding to release...',
+              icon: LucideIcons.shieldCheck,
+              fillColor: c.positive,
+              loading: _isConfirmingPayment,
+              onConfirmed: _confirmPayment,
             ),
           ),
         if (!hasArrived)

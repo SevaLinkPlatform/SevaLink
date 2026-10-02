@@ -126,28 +126,29 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text(
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
                           'Quoted amount',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: c.accent,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      const SevaStatusBadge(
-                        label: 'Payment protected',
-                        tone: SevaStatusTone.positive,
-                        icon: LucideIcons.shieldCheck,
-                      ),
-                    ],
+                        const SevaStatusBadge(
+                          label: 'Payment protected',
+                          tone: SevaStatusTone.positive,
+                          icon: LucideIcons.shieldCheck,
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -409,19 +410,18 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                   const SizedBox(height: 14),
                   Row(
                     children: [
-                      Expanded(
-                        child: SevaButton(
-                          label: 'Message',
-                          icon: LucideIcons.messageSquare,
-                          variant: SevaButtonVariant.secondary,
-                          height: 42,
-                          onPressed: () {
-                            context.push(
-                              '/client/chat/${quote.workerUserId}',
-                              extra: {'name': quote.workerName},
-                            );
-                          },
-                        ),
+                      SevaButton(
+                        label: 'Chat',
+                        icon: LucideIcons.messageSquare,
+                        variant: SevaButtonVariant.secondary,
+                        fullWidth: false,
+                        height: 42,
+                        onPressed: () {
+                          context.push(
+                            '/client/chat/${quote.workerUserId}',
+                            extra: {'name': quote.workerName},
+                          );
+                        },
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -542,26 +542,50 @@ class _QuoteDetailsScreenState extends ConsumerState<QuoteDetailsScreen> {
                 ),
               )
             else
-              Row(
-                children: [
-                  Expanded(
-                    child: SevaButton(
-                      label: 'Decline',
-                      icon: LucideIcons.x,
-                      variant: SevaButtonVariant.secondary,
-                      onPressed: _isLoading ? null : _declineQuote,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: SevaButton(
-                      label: 'Accept quote',
-                      icon: LucideIcons.checkCircle2,
-                      loading: _isLoading,
-                      onPressed: _isLoading ? null : _acceptQuote,
-                    ),
-                  ),
-                ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth < 320) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SevaButton(
+                          label: 'Accept quote',
+                          icon: LucideIcons.checkCircle2,
+                          loading: _isLoading,
+                          onPressed: _isLoading ? null : _acceptQuote,
+                        ),
+                        const SizedBox(height: 10),
+                        SevaButton(
+                          label: 'Decline',
+                          icon: LucideIcons.x,
+                          variant: SevaButtonVariant.secondary,
+                          onPressed: _isLoading ? null : _declineQuote,
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: SevaButton(
+                          label: 'Decline',
+                          icon: LucideIcons.x,
+                          variant: SevaButtonVariant.secondary,
+                          onPressed: _isLoading ? null : _declineQuote,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: SevaButton(
+                          label: 'Accept quote',
+                          icon: LucideIcons.checkCircle2,
+                          loading: _isLoading,
+                          onPressed: _isLoading ? null : _acceptQuote,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             const SizedBox(height: 14),
 

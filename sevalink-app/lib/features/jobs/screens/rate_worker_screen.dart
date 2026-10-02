@@ -10,6 +10,13 @@ import '../../../core/themes/seva_motion.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../shared/widgets/seva_widgets.dart';
 
+const List<String> _kComplimentTags = [
+  'Punctual',
+  'Neat workmanship',
+  'Transparent pricing',
+  'Courteous',
+];
+
 class RateWorkerScreen extends ConsumerStatefulWidget {
   final int workerId;
   final int jobId;
@@ -29,6 +36,7 @@ class RateWorkerScreen extends ConsumerStatefulWidget {
 class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
     with TickerProviderStateMixin {
   int _rating = 0;
+  final Set<String> _selectedTags = <String>{};
   final _commentController = TextEditingController();
   bool _isLoading = false;
   bool _isCheckingReview = true;
@@ -52,7 +60,7 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
       ),
     );
     _starScales = _starControllers.map((ctrl) {
-      return Tween<double>(begin: 1.0, end: 1.25).animate(
+      return Tween<double>(begin: 1.0, end: 1.22).animate(
         CurvedAnimation(parent: ctrl, curve: SevaMotion.easeOut),
       );
     }).toList();
@@ -94,6 +102,16 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
         if (mounted) _starControllers[i].reverse();
       });
     }
+  }
+
+  void _toggleTag(String tag) {
+    setState(() {
+      if (_selectedTags.contains(tag)) {
+        _selectedTags.remove(tag);
+      } else {
+        _selectedTags.add(tag);
+      }
+    });
   }
 
   String get _ratingLabel {
@@ -193,6 +211,7 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
           'rating': _rating,
           'comment': _commentController.text.trim(),
           'photoUrls': photoFileNames.join(','),
+          'tags': _selectedTags.join(','),
         },
       );
 
@@ -224,7 +243,7 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
     } catch (e) {
       if (!mounted) return;
       final msg = e is DioException && e.response?.data is Map
-          ? (e.response!.data['message'] ?? 'Failed to submit review')
+          ? (e.response!.data['message'] ?? 'Failed to submit review').toString()
           : 'Error: $e';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(msg), backgroundColor: c.danger),
@@ -250,7 +269,16 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
         onBack: () => context.pop(),
       ),
       body: _isCheckingReview
-          ? Center(child: CircularProgressIndicator(color: c.accent))
+          ? Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: const [
+                  SevaSkeleton(height: 88, radius: AppTheme.radiusCard),
+                  SizedBox(height: 14),
+                  SevaSkeleton(height: 150, radius: AppTheme.radiusCard),
+                ],
+              ),
+            )
           : _hasAlreadyReviewed
               ? _buildAlreadyReviewedState(c)
               : _buildReviewForm(c),
@@ -269,38 +297,42 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
   }
 
   Widget _buildReviewForm(SevaLinkColors c) {
-    final workerName = widget.workerName ?? 'the worker';
+    final workerName = widget.workerName ?? 'the specialist';
     final commentLen = _commentController.text.length;
     final isOverLimit = commentLen > _maxChars;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SevaCard(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                SevaAvatar(name: workerName, radius: 28),
-                const SizedBox(width: 14),
+                SevaAvatar(name: workerName, radius: 26, verified: true),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'How was your experience with',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: c.textSecondary,
-                          fontSize: 13,
+                          fontSize: 12.5,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         workerName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: c.textPrimary,
-                          fontSize: 17,
+                          fontSize: 16.5,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -310,11 +342,11 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
           // Star Rating Section
           SevaCard(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             child: Column(
               children: [
                 Text(
@@ -325,36 +357,43 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
                     color: c.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(5, (i) {
-                    final filled = i < _rating;
-                    return GestureDetector(
-                      onTap: () => _onStarTap(i),
-                      child: AnimatedBuilder(
-                        animation: _starScales[i],
-                        builder: (context, child) => Transform.scale(
-                          scale: _starScales[i].value,
-                          child: child,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: AnimatedSwitcher(
-                            duration: SevaMotion.fast,
-                            child: Icon(
-                              filled
-                                  ? Icons.star_rounded
-                                  : Icons.star_outline_rounded,
-                              key: ValueKey('$i-$filled'),
-                              color: filled ? c.warning : c.border,
-                              size: 40,
+                const SizedBox(height: 14),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List.generate(5, (i) {
+                      final filled = i < _rating;
+                      return GestureDetector(
+                        onTap: () => _onStarTap(i),
+                        child: Semantics(
+                          button: true,
+                          label: 'Rate ${i + 1} star${i == 0 ? '' : 's'}',
+                          child: AnimatedBuilder(
+                            animation: _starScales[i],
+                            builder: (context, child) => Transform.scale(
+                              scale: _starScales[i].value,
+                              child: child,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: AnimatedSwitcher(
+                                duration: SevaMotion.fast,
+                                child: Icon(
+                                  filled
+                                      ? Icons.star_rounded
+                                      : Icons.star_outline_rounded,
+                                  key: ValueKey('$i-$filled'),
+                                  color: filled ? c.warning : c.border,
+                                  size: 40,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  }),
+                      );
+                    }),
+                  ),
                 ),
                 const SizedBox(height: 10),
                 AnimatedSwitcher(
@@ -363,7 +402,7 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
                     _ratingLabel,
                     key: ValueKey(_rating),
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                       color: _ratingColor(c),
                     ),
@@ -372,31 +411,112 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Review textarea
+          // 1-tap Compliment Pills
           SevaCard(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Write a review',
+                  'What stood out?',
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w600,
                     color: c.textPrimary,
                   ),
                 ),
+                const SizedBox(height: 3),
+                Text(
+                  'Tap any compliments that apply',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: c.textMuted,
+                  ),
+                ),
                 const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _kComplimentTags.map((tag) {
+                    final selected = _selectedTags.contains(tag);
+                    return SevaTapScale(
+                      onTap: () => _toggleTag(tag),
+                      child: AnimatedContainer(
+                        duration: SevaMotion.fast,
+                        curve: SevaMotion.easeOut,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected ? c.accentSoft : c.cardBg2,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: selected ? c.accent : c.border,
+                            width: selected ? 1.5 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (selected) ...[
+                              Icon(
+                                LucideIcons.check,
+                                size: 14,
+                                color: c.accent,
+                              ),
+                              const SizedBox(width: 5),
+                            ],
+                            Flexible(
+                              child: Text(
+                                tag,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: selected ? c.accent : c.textSecondary,
+                                  fontSize: 13,
+                                  fontWeight: selected
+                                      ? FontWeight.w600
+                                      : FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Review textarea
+          SevaCard(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Write a review (optional)',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 10),
                 TextField(
                   controller: _commentController,
-                  maxLines: 5,
+                  maxLines: 4,
                   style: TextStyle(color: c.textPrimary, fontSize: 14),
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     hintText:
-                        'Share details about punctuality, quality of work, and communication...',
+                        'Share details about punctuality, quality of work, and pricing clarity...',
                     hintStyle: TextStyle(color: c.textMuted, fontSize: 13),
                     filled: true,
                     fillColor: c.cardBg2,
@@ -440,11 +560,11 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
               ],
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
           // Photo section
           SevaCard(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -456,7 +576,7 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: 14.5,
                           fontWeight: FontWeight.w600,
                           color: c.textPrimary,
                         ),
@@ -479,7 +599,7 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
                   child: Row(
                     children: [
                       if (_selectedPhotos.length < 5)
-                        GestureDetector(
+                        SevaTapScale(
                           onTap: _pickPhotos,
                           child: Container(
                             width: 80,
@@ -498,9 +618,9 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Icon(
-                                  LucideIcons.image,
+                                  LucideIcons.imagePlus,
                                   color: c.accent,
-                                  size: 24,
+                                  size: 22,
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -564,7 +684,7 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
               ],
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
 
           SevaButton(
             label: _isUploadingPhotos
@@ -577,7 +697,7 @@ class _RateWorkerScreenState extends ConsumerState<RateWorkerScreen>
             onPressed:
                 (_isLoading || isOverLimit || _rating == 0) ? null : _submitReview,
           ),
-          const SizedBox(height: 36),
+          const SizedBox(height: 28),
         ],
       ),
     );

@@ -480,11 +480,12 @@ class _QuotesReceivedScreenState extends ConsumerState<QuotesReceivedScreen> {
                 SevaAvatar(
                   imageUrl: quote.workerAvatar,
                   name: quote.workerName,
-                  radius: 24,
+                  radius: 22,
                   verified: true,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
+                  flex: 3,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -513,52 +514,60 @@ class _QuotesReceivedScreenState extends ConsumerState<QuotesReceivedScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+                Flexible(
+                  flex: 3,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        if (withinBudget) ...[
-                          Tooltip(
-                            message: 'Within budget',
-                            child: Semantics(
-                              label: 'Within budget',
-                              child: Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: BoxDecoration(
-                                  color: c.positiveBg,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  LucideIcons.checkCircle2,
-                                  color: c.positive,
-                                  size: 14,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (withinBudget) ...[
+                              Tooltip(
+                                message: 'Within budget',
+                                child: Semantics(
+                                  container: true,
+                                  label: 'Within budget',
+                                  child: Container(
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: BoxDecoration(
+                                      color: c.positiveBg,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      LucideIcons.checkCircle2,
+                                      color: c.positive,
+                                      size: 14,
+                                    ),
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 5),
+                            ],
+                            Text(
+                              formattedPrice,
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                                color: c.accent,
+                                fontFeatures: AppTheme.tabularFigures,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 5),
-                        ],
+                          ],
+                        ),
                         Text(
-                          formattedPrice,
+                          'per task',
                           style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                            color: c.accent,
-                            fontFeatures: AppTheme.tabularFigures,
+                            fontSize: 11,
+                            color: c.textMuted,
                           ),
                         ),
                       ],
                     ),
-                    Text(
-                      'per task',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: c.textMuted,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -611,18 +620,45 @@ class _QuotesReceivedScreenState extends ConsumerState<QuotesReceivedScreen> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(
-                  child: SevaButton(
-                    label: 'Message',
-                    icon: LucideIcons.messageSquare,
-                    variant: SevaButtonVariant.secondary,
-                    height: 42,
-                    onPressed: () {
+                Tooltip(
+                  message: 'Message specialist',
+                  child: SevaTapScale(
+                    onTap: () {
                       context.push(
                         '/client/chat/${quote.workerUserId}',
                         extra: {'name': quote.workerName},
                       );
                     },
+                    child: Container(
+                      height: 42,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: c.cardBg2,
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.radiusControl,
+                        ),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.messageSquare,
+                            size: 17,
+                            color: c.textPrimary,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Chat',
+                            style: TextStyle(
+                              color: c.textPrimary,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),

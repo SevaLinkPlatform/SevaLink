@@ -15,6 +15,7 @@ class SevaCanopyHeader extends StatelessWidget {
     this.notificationCount = 0,
     this.onNotificationTap,
     this.trailingAction,
+    this.headerExtra,
     this.overlappingBottom,
     this.showBack = false,
     this.onBack,
@@ -27,6 +28,7 @@ class SevaCanopyHeader extends StatelessWidget {
   final int notificationCount;
   final VoidCallback? onNotificationTap;
   final Widget? trailingAction;
+  final Widget? headerExtra;
   final Widget? overlappingBottom;
   final bool showBack;
   final VoidCallback? onBack;
@@ -151,6 +153,10 @@ class SevaCanopyHeader extends StatelessWidget {
                         ],
                       ],
                     ),
+                    if (headerExtra != null) ...[
+                      const SizedBox(height: 10),
+                      headerExtra!,
+                    ],
                     if (locationLabel != null && locationLabel!.trim().isNotEmpty) ...[
                       const SizedBox(height: 12),
                       _LocationSelectorPill(

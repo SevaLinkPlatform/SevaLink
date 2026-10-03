@@ -54,43 +54,90 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
   Widget build(BuildContext context) {
     final c = context.sevaColors;
     final conversationsAsync = ref.watch(conversationsProvider);
+    final isClient = ref.watch(authProvider).user?.role == 'CLIENT';
 
     return Scaffold(
       backgroundColor: c.bodyBg,
-      appBar: SevaAppBar(
-        title: 'Messages',
-        showBack: widget.showBottomNav,
-        onBack: () => context.go('/client/home'),
-      ),
-      body: conversationsAsync.when(
-        data: (conversations) => conversations.isEmpty
-            ? const SevaEmptyState(
-                icon: LucideIcons.messageSquare,
-                title: 'No conversations yet',
-                message: 'Start chatting with workers on your jobs.',
-              )
-            : RefreshIndicator(
-                color: c.accent,
-                onRefresh: () async {
-                  ref.invalidate(conversationsProvider);
-                },
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  itemCount: conversations.length,
-                  itemBuilder: (context, index) =>
-                      _buildConversationTile(c, conversations[index]),
-                ),
+      body: Column(
+        children: [
+          SevaCanopyHeader(
+            greeting: 'Messages',
+            subtitle: isClient
+                ? 'Direct chats with your specialists'
+                : 'Direct chats with your clients',
+            showBack: widget.showBottomNav,
+            onBack: () => context.go(isClient ? '/client/home' : '/worker/home'),
+          ),
+          Expanded(
+            child: conversationsAsync.when(
+              data: (conversations) => conversations.isEmpty
+                  ? Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(24, 24, 24, 110),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const SevaIllustration.emptyRequests(
+                              height: 132,
+                              semanticsLabel: 'No conversations yet',
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'No conversations yet',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              isClient
+                                  ? 'Start chatting with verified specialists on your jobs.'
+                                  : 'Client messages will appear here once you quote or accept a job.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: c.textSecondary,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : RefreshIndicator(
+                      color: c.accent,
+                      onRefresh: () async {
+                        ref.invalidate(conversationsProvider);
+                      },
+                      child: ListView.separated(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          14,
+                          16,
+                          widget.showBottomNav ? 24 : 108,
+                        ),
+                        itemCount: conversations.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) =>
+                            _buildConversationTile(c, conversations[index]),
+                      ),
+                    ),
+              loading: () => Center(
+                child: CircularProgressIndicator(color: c.accent),
               ),
-        loading: () => Center(
-          child: CircularProgressIndicator(color: c.accent),
-        ),
-        error: (e, _) => SevaEmptyState(
-          icon: LucideIcons.alertTriangle,
-          title: 'Could not load messages',
-          message: e.toString(),
-          actionLabel: 'Retry',
-          onAction: () => ref.invalidate(conversationsProvider),
-        ),
+              error: (e, _) => SevaEmptyState(
+                icon: LucideIcons.alertTriangle,
+                title: 'Could not load messages',
+                message: e.toString(),
+                actionLabel: 'Retry',
+                onAction: () => ref.invalidate(conversationsProvider),
+              ),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: widget.showBottomNav
           ? SevaBottomNavBar.client(
@@ -105,7 +152,8 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
     SevaLinkColors c,
     ChatConversation conversation,
   ) {
-    return InkWell(
+    return SevaCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       onTap: () {
         final isClient = ref.read(authProvider).user?.role == 'CLIENT';
         if (isClient) {
@@ -120,109 +168,116 @@ class _ChatListScreenState extends ConsumerState<ChatListScreen> {
           );
         }
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        decoration: BoxDecoration(
-          color: c.cardBg,
-          border: Border(bottom: BorderSide(color: c.divider)),
-        ),
-        child: Row(
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
-              children: [
-                SevaAvatar(
-                  name: conversation.partnerName,
-                  radius: 25,
-                ),
-                if (conversation.isOnline)
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: c.positive,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: c.cardBg, width: 2),
-                      ),
+      child: Row(
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              SevaAvatar(
+                name: conversation.partnerName,
+                radius: 24,
+              ),
+              if (conversation.isOnline)
+                Positioned(
+                  bottom: 0,
+                  right: 0,
+                  child: Container(
+                    width: 11,
+                    height: 11,
+                    decoration: BoxDecoration(
+                      color: c.positive,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: c.cardBg, width: 2),
                     ),
                   ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        conversation.partnerName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: conversation.unreadCount > 0
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _timeAgo(conversation.lastMessageTime),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: conversation.unreadCount > 0
+                            ? c.accent
+                            : c.textMuted,
+                        fontWeight: conversation.unreadCount > 0
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        conversation.lastMessage,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: conversation.unreadCount > 0
+                              ? c.textPrimary
+                              : c.textSecondary,
+                          fontWeight: conversation.unreadCount > 0
+                              ? FontWeight.w500
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                    if (conversation.unreadCount > 0)
+                      Container(
+                        margin: const EdgeInsets.only(left: 8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.accent,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          conversation.unreadCount > 99
+                              ? '99+'
+                              : '${conversation.unreadCount}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          conversation.partnerName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        _timeAgo(conversation.lastMessageTime),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: c.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          conversation.lastMessage,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: c.textSecondary,
-                          ),
-                        ),
-                      ),
-                      if (conversation.unreadCount > 0)
-                        Container(
-                          margin: const EdgeInsets.only(left: 8),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: c.accent,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            '${conversation.unreadCount}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: AppTheme.tabularFigures,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

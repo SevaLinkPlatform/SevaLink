@@ -2,10 +2,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/themes/app_theme.dart';
 import '../../../core/themes/seva_motion.dart';
+import '../../../core/utils/location_helper.dart';
+import '../../../core/utils/seva_currency.dart';
 import '../../../data/models/job.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/worker_feed_provider.dart';
@@ -27,15 +30,31 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
   final _messageController = TextEditingController();
   final _timelineController = TextEditingController();
 
+  static const List<String> _etaPresets = [
+    'Within 2 hrs',
+    'Today',
+    'Tomorrow',
+    'Custom',
+  ];
+  static const List<String> _timelineUnits = ['Hours', 'Days', 'Weeks'];
+
+  String _selectedEtaPreset = 'Within 2 hrs';
   int _selectedTimeline = 0; // 0=Hours, 1=Days, 2=Weeks
+  String? _selectedBudgetKey; // 'min' | 'mid' | 'max'
   bool _isSubmitting = false;
   bool _submitted = false;
+
+  String? _fetchedKycStatus;
+  String? _fetchedRejectionReason;
 
   late AnimationController _animController;
   late Animation<double> _fadeAnimation;
   late Animation<Offset> _slideAnimation;
 
-  final List<String> _timelineUnits = const ['Hours', 'Days', 'Weeks'];
+  int get _minBudget => widget.job.minBudget;
+  int get _maxBudget =>
+      widget.job.maxBudget > 0 ? widget.job.maxBudget : widget.job.minBudget;
+  int get _midBudget => ((_minBudget + _maxBudget) / 2).round();
 
   @override
   void initState() {
@@ -55,6 +74,31 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
       CurvedAnimation(parent: _animController, curve: SevaMotion.easeOut),
     );
     _animController.forward();
+
+    Future.microtask(_checkKycFallback);
+  }
+
+  Future<void> _checkKycFallback() async {
+    final stats = ref.read(workerFeedProvider).stats;
+    if (stats.workerId != null) return;
+    try {
+      final dio = ref.read(dioClientProvider).dio;
+      final res = await dio.get('/workers/me');
+      if (!mounted) return;
+      if (res.data is Map) {
+        final rawStatus = res.data['status']?.toString();
+        final rawReason = res.data['rejectionReason']?.toString();
+        setState(() {
+          _fetchedKycStatus = rawStatus?.trim().toUpperCase();
+          _fetchedRejectionReason =
+              (rawReason != null && rawReason.trim().isNotEmpty)
+                  ? rawReason.trim()
+                  : null;
+        });
+      }
+    } catch (_) {
+      // Non-fatal: fallback handled on submit
+    }
   }
 
   @override
@@ -64,6 +108,37 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
     _messageController.dispose();
     _timelineController.dispose();
     super.dispose();
+  }
+
+  void _applyBudgetPreset(String key, int amount) {
+    setState(() {
+      _selectedBudgetKey = key;
+      _amountController.text = amount.toString();
+    });
+  }
+
+  void _syncBudgetSelection(String value) {
+    final parsed = int.tryParse(value.trim());
+    String? nextKey;
+    if (parsed != null) {
+      if (parsed == _minBudget) {
+        nextKey = 'min';
+      } else if (parsed == _midBudget) {
+        nextKey = 'mid';
+      } else if (parsed == _maxBudget) {
+        nextKey = 'max';
+      }
+    }
+    if (nextKey != _selectedBudgetKey) {
+      setState(() => _selectedBudgetKey = nextKey);
+    }
+  }
+
+  String _resolvedEta() {
+    if (_selectedEtaPreset != 'Custom') {
+      return _selectedEtaPreset;
+    }
+    return '${_timelineController.text.trim()} ${_timelineUnits[_selectedTimeline]}';
   }
 
   Future<void> _submitQuote() async {
@@ -85,11 +160,11 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
           final reason = meRes.data['rejectionReason']?.toString() ?? '';
           if (status == 'REJECTED') {
             throw Exception(
-              'Cannot send quotes. Your worker account has been rejected by physical verification. Reason: $reason',
+              'Cannot send quotes. Your account verification was rejected. Reason: $reason',
             );
           } else {
             throw Exception(
-              'Cannot send quotes. Your worker account is pending physical verification.',
+              'Cannot send quotes. Your account is pending physical verification.',
             );
           }
         }
@@ -105,15 +180,14 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
 
       if (workerId == 0) throw Exception('Worker profile not found');
 
-      final eta =
-          '${_timelineController.text} ${_timelineUnits[_selectedTimeline]}';
+      final eta = _resolvedEta();
 
       await dioClient.dio.post(
         '/quotations',
         data: {
           'jobPost': {'id': widget.job.id},
           'worker': {'id': workerId},
-          'proposedPrice': double.tryParse(_amountController.text) ?? 0,
+          'proposedPrice': double.tryParse(_amountController.text.trim()) ?? 0,
           'message': _messageController.text.trim(),
           'eta': eta,
         },
@@ -162,6 +236,16 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
     final c = context.sevaColors;
     if (_submitted) return _buildSuccessScreen(context, c);
 
+    final stats = ref.watch(workerFeedProvider).stats;
+    final effectiveStatus = (stats.workerId != null
+            ? stats.status
+            : (_fetchedKycStatus ?? 'VERIFIED'))
+        .toUpperCase();
+    final effectiveRejection = stats.workerId != null
+        ? stats.rejectionReason
+        : _fetchedRejectionReason;
+    final isVerified = effectiveStatus == 'VERIFIED';
+
     return Scaffold(
       backgroundColor: c.bodyBg,
       appBar: SevaAppBar(
@@ -181,22 +265,38 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (!isVerified) ...[
+                    _buildKycGuardBanner(
+                      c,
+                      status: effectiveStatus,
+                      rejectionReason: effectiveRejection,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   _buildJobSummaryCard(c),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 20),
                   _buildSectionLabel(c, 'Your quote amount *'),
-                  const SizedBox(height: 8),
+                  if (_maxBudget > 0) ...[
+                    const SizedBox(height: 8),
+                    _buildBudgetPresets(c),
+                  ],
+                  const SizedBox(height: 10),
                   _buildAmountField(c),
                   const SizedBox(height: 6),
                   _buildBudgetHint(c),
-                  const SizedBox(height: 22),
-                  _buildSectionLabel(c, 'Estimated completion time *'),
+                  const SizedBox(height: 20),
+                  _buildSectionLabel(c, 'Availability / ETA *'),
                   const SizedBox(height: 8),
-                  _buildTimelineRow(c),
-                  const SizedBox(height: 22),
+                  _buildEtaChips(c),
+                  if (_selectedEtaPreset == 'Custom') ...[
+                    const SizedBox(height: 10),
+                    _buildCustomTimelineRow(c),
+                  ],
+                  const SizedBox(height: 20),
                   _buildSectionLabel(c, 'Your message to client *'),
                   const SizedBox(height: 8),
                   _buildMessageField(c),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 20),
                   _buildTipsCard(c),
                 ],
               ),
@@ -204,83 +304,290 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
           ),
         ),
       ),
-      bottomNavigationBar: _buildSubmitBar(c),
+      bottomNavigationBar: _buildSubmitBar(c, isVerified: isVerified),
+    );
+  }
+
+  Widget _buildKycGuardBanner(
+    SevaLinkColors c, {
+    required String status,
+    String? rejectionReason,
+  }) {
+    final isRejected = status == 'REJECTED';
+    final fg = isRejected ? c.danger : c.warning;
+    final bg = isRejected ? c.dangerBg : c.warningBg;
+    final title = isRejected
+        ? 'Verification rejected'
+        : 'Verification required before quoting';
+    final message = isRejected
+        ? ((rejectionReason != null && rejectionReason.isNotEmpty)
+            ? 'Reason: $rejectionReason'
+            : 'Your verification was rejected. Update your profile to submit quotes.')
+        : 'Your specialist profile is pending physical KYC verification. Quoting unlocks as soon as you are verified.';
+
+    return SevaCard(
+      color: bg,
+      borderColor: fg.withValues(alpha: 0.35),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: fg.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+            ),
+            child: Icon(
+              isRejected ? LucideIcons.shieldAlert : LucideIcons.shieldCheck,
+              size: 18,
+              color: fg,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: c.textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  message,
+                  style: TextStyle(
+                    color: c.textSecondary,
+                    fontSize: 12.5,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SevaButton(
+                  label: isRejected ? 'Update profile' : 'View profile',
+                  icon: LucideIcons.user,
+                  variant: SevaButtonVariant.secondary,
+                  fullWidth: false,
+                  height: 36,
+                  onPressed: () => context.push('/worker/profile'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildJobSummaryCard(SevaLinkColors c) {
+    final trade = SevaTradeCatalog.match(widget.job.category);
+    final approxArea = getApproximateLocation(widget.job.location);
+    final areaLabel =
+        approxArea.isNotEmpty ? approxArea : widget.job.location;
+
     return SevaCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(LucideIcons.briefcase, color: c.accent, size: 15),
-              const SizedBox(width: 6),
-              Text(
-                'Job summary',
-                style: TextStyle(
-                  color: c.textSecondary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
+              Container(
+                width: 34,
+                height: 34,
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: c.surface2,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+                  border: Border.all(color: c.border),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            widget.job.title,
-            style: TextStyle(
-              color: c.textPrimary,
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(LucideIcons.mapPin, color: c.textMuted, size: 14),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  widget.job.location,
-                  style: TextStyle(color: c.textSecondary, fontSize: 13),
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: SvgPicture.asset(trade.svgAsset),
               ),
               const SizedBox(width: 10),
-              Icon(LucideIcons.clock, color: c.textMuted, size: 14),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  widget.job.postedAt,
-                  style: TextStyle(color: c.textSecondary, fontSize: 13),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.job.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      trade.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: c.textMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              if (areaLabel.trim().isNotEmpty)
+                _SummaryChip(icon: LucideIcons.mapPin, label: areaLabel),
+              if (widget.job.postedAt.trim().isNotEmpty)
+                _SummaryChip(
+                  icon: LucideIcons.clock,
+                  label: widget.job.postedAt,
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
           Container(
+            width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: c.accentSoft,
               borderRadius: BorderRadius.circular(AppTheme.radiusTag),
             ),
             child: Text(
-              'Budget: Rs. ${widget.job.minBudget} - Rs. ${widget.job.maxBudget}',
-              style: TextStyle(
+              'Client budget: ${SevaCurrency.formatLkr(_minBudget)} – ${SevaCurrency.formatLkr(_maxBudget)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.monoTextStyle(
                 color: c.accent,
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                fontFeatures: AppTheme.tabularFigures,
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildBudgetPresets(SevaLinkColors c) {
+    final items = [
+      ('min', 'Min', _minBudget),
+      ('mid', 'Midpoint', _midBudget),
+      ('max', 'Max', _maxBudget),
+    ];
+
+    return Row(
+      children: List.generate(items.length, (i) {
+        final (key, title, amount) = items[i];
+        final selected = _selectedBudgetKey == key;
+
+        return Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(right: i == items.length - 1 ? 0 : 8),
+            child: SevaTapScale(
+              onTap: () => _applyBudgetPreset(key, amount),
+              child: AnimatedContainer(
+                duration: SevaMotion.fast,
+                curve: SevaMotion.easeOut,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: selected ? c.accentSoft : c.cardBg,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                  border: Border.all(
+                    color: selected ? c.accent : c.border,
+                    width: selected ? 1.5 : 1,
+                  ),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: selected ? c.accent : c.textMuted,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        SevaCurrency.formatLkr(amount),
+                        maxLines: 1,
+                        style: AppTheme.monoTextStyle(
+                          color: selected ? c.accent : c.textPrimary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildEtaChips(SevaLinkColors c) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: _etaPresets.map((preset) {
+        final selected = _selectedEtaPreset == preset;
+        return SevaTapScale(
+          onTap: () => setState(() => _selectedEtaPreset = preset),
+          child: AnimatedContainer(
+            duration: SevaMotion.fast,
+            curve: SevaMotion.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(
+              color: selected ? c.accent : c.cardBg,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: selected ? c.accent : c.border,
+                width: 1,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  preset == 'Custom' ? LucideIcons.slidersHorizontal : LucideIcons.clock,
+                  size: 13.5,
+                  color: selected ? Colors.white : c.textMuted,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  preset,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: selected ? Colors.white : c.textPrimary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
     );
   }
 
@@ -329,6 +636,7 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
       controller: _amountController,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+      onChanged: _syncBudgetSelection,
       style: TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.w600,
@@ -344,8 +652,10 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
         ),
       ),
       validator: (val) {
-        if (val == null || val.isEmpty) return 'Please enter your quote amount';
-        final amount = int.tryParse(val);
+        if (val == null || val.trim().isEmpty) {
+          return 'Please enter your quote amount';
+        }
+        final amount = int.tryParse(val.trim());
         if (amount == null || amount <= 0) return 'Enter a valid amount';
         return null;
       },
@@ -361,9 +671,9 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
           const SizedBox(width: 5),
           Expanded(
             child: Text(
-              'Client budget: Rs. ${widget.job.minBudget} - Rs. ${widget.job.maxBudget}',
+              'Tap a preset above or enter a custom amount in Rs.',
               style: TextStyle(fontSize: 12, color: c.textMuted),
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -372,7 +682,7 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
     );
   }
 
-  Widget _buildTimelineRow(SevaLinkColors c) {
+  Widget _buildCustomTimelineRow(SevaLinkColors c) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -388,7 +698,8 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
           ),
           decoration: _fieldDecoration(c, 'e.g. 3'),
           validator: (val) {
-            if (val == null || val.isEmpty) return 'Required';
+            if (_selectedEtaPreset != 'Custom') return null;
+            if (val == null || val.trim().isEmpty) return 'Required';
             return null;
           },
         ),
@@ -441,11 +752,11 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
   Widget _buildMessageField(SevaLinkColors c) {
     return TextFormField(
       controller: _messageController,
-      maxLines: 5,
+      maxLines: 4,
       style: TextStyle(fontSize: 14, color: c.textPrimary, height: 1.5),
       decoration: _fieldDecoration(
         c,
-        'Introduce yourself and explain why you are a good fit. Mention your experience, tools, and any questions...',
+        'Explain your approach, tools, and what is included in your quote...',
       ),
       validator: (val) {
         if (val == null || val.trim().isEmpty) {
@@ -461,7 +772,7 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
 
   Widget _buildTipsCard(SevaLinkColors c) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: c.cardBg2,
         borderRadius: BorderRadius.circular(AppTheme.radiusCard),
@@ -474,20 +785,24 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
             children: [
               Icon(LucideIcons.lightbulb, color: c.accent, size: 16),
               const SizedBox(width: 8),
-              Text(
-                'Tips for a clear quote',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: c.textPrimary,
+              Expanded(
+                child: Text(
+                  'Tips for a strong quote',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          _buildTip(c, 'Be competitive and realistic with your price'),
-          _buildTip(c, 'Mention your relevant experience clearly'),
-          _buildTip(c, 'Respond promptly when clients follow up'),
+          _buildTip(c, 'Quote realistically for parts and labor'),
+          _buildTip(c, 'State what is included and excluded clearly'),
+          _buildTip(c, 'Pick an ETA you can reliably honor'),
         ],
       ),
     );
@@ -508,7 +823,7 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
             child: Text(
               text,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 12.5,
                 color: c.textSecondary,
                 height: 1.4,
               ),
@@ -519,7 +834,7 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
     );
   }
 
-  Widget _buildSubmitBar(SevaLinkColors c) {
+  Widget _buildSubmitBar(SevaLinkColors c, {required bool isVerified}) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       decoration: BoxDecoration(
@@ -529,84 +844,86 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
       child: SafeArea(
         top: false,
         child: SevaButton(
-          label: 'Submit quote',
-          icon: LucideIcons.send,
+          label: isVerified ? 'Submit quote' : 'Verification required',
+          icon: isVerified ? LucideIcons.send : LucideIcons.lock,
           loading: _isSubmitting,
-          onPressed: _isSubmitting ? null : _submitQuote,
+          onPressed: (_isSubmitting || !isVerified) ? null : _submitQuote,
         ),
       ),
     );
   }
 
   Widget _buildSuccessScreen(BuildContext context, SevaLinkColors c) {
+    final amountNum = int.tryParse(_amountController.text.trim()) ?? 0;
+    final etaText = _resolvedEta();
+
     return Scaffold(
       backgroundColor: c.bodyBg,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(28),
+            padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-              Container(
-                width: 88,
-                height: 88,
-                decoration: BoxDecoration(
-                  color: c.positiveBg,
-                  shape: BoxShape.circle,
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    color: c.positiveBg,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    LucideIcons.checkCircle2,
+                    color: c.positive,
+                    size: 44,
+                  ),
                 ),
-                child: Icon(
-                  LucideIcons.checkCircle2,
-                  color: c.positive,
-                  size: 48,
+                const SizedBox(height: 22),
+                Text(
+                  'Quote sent',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
+                    letterSpacing: -0.3,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Quote sent',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w600,
-                  color: c.textPrimary,
-                  letterSpacing: -0.3,
+                const SizedBox(height: 8),
+                Text(
+                  'Your quote for "${widget.job.title}" has been sent. The client will review it shortly.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: c.textSecondary,
+                    height: 1.5,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Your quote for "${widget.job.title}" has been sent. The client will review it and respond shortly.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: c.textSecondary,
-                  height: 1.5,
+                const SizedBox(height: 24),
+                _buildSuccessStat(
+                  c,
+                  'Quote amount',
+                  SevaCurrency.formatLkr(amountNum),
+                  LucideIcons.wallet,
                 ),
-              ),
-              const SizedBox(height: 28),
-              _buildSuccessStat(
-                c,
-                'Quote amount',
-                'Rs. ${_amountController.text}',
-                LucideIcons.wallet,
-              ),
-              const SizedBox(height: 10),
-              _buildSuccessStat(
-                c,
-                'Estimated time',
-                '${_timelineController.text} ${_timelineUnits[_selectedTimeline]}',
-                LucideIcons.clock,
-              ),
-              const SizedBox(height: 28),
-              SevaButton(
-                label: 'Back to dashboard',
-                onPressed: () => context.go('/worker/home'),
-              ),
-              const SizedBox(height: 10),
-              SevaButton(
-                label: 'View my jobs',
-                variant: SevaButtonVariant.ghost,
-                onPressed: () => context.go('/worker/home'),
-              ),
+                const SizedBox(height: 10),
+                _buildSuccessStat(
+                  c,
+                  'Estimated arrival / ETA',
+                  etaText,
+                  LucideIcons.clock,
+                ),
+                const SizedBox(height: 24),
+                SevaButton(
+                  label: 'Back to dashboard',
+                  onPressed: () => context.go('/worker/home'),
+                ),
+                const SizedBox(height: 10),
+                SevaButton(
+                  label: 'View my jobs',
+                  variant: SevaButtonVariant.ghost,
+                  onPressed: () => context.go('/worker/home'),
+                ),
               ],
             ),
           ),
@@ -643,14 +960,54 @@ class _SendQuoteScreenState extends ConsumerState<SendQuoteScreen>
                 const SizedBox(height: 2),
                 Text(
                   value,
-                  style: TextStyle(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.monoTextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: c.textPrimary,
-                    fontFeatures: AppTheme.tabularFigures,
                   ),
                 ),
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryChip extends StatelessWidget {
+  const _SummaryChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sevaColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12.5, color: c.textMuted),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: c.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],

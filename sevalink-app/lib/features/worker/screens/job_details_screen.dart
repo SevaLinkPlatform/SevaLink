@@ -1,21 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../core/utils/distance_helper.dart';
+import '../../../core/utils/location_helper.dart';
+import '../../../core/utils/seva_currency.dart';
 import '../../../data/models/job.dart';
+import '../../../providers/worker_feed_provider.dart';
 import '../../../shared/widgets/seva_widgets.dart';
 
-class JobDetailsScreen extends StatelessWidget {
+class JobDetailsScreen extends ConsumerWidget {
   final Job job;
 
   const JobDetailsScreen({super.key, required this.job});
 
-  Future<void> _openMap(String location, BuildContext context) async {
+  Future<void> _openMap(BuildContext context) async {
+    final hasCoords = job.latitude != null && job.longitude != null;
+    final query = hasCoords
+        ? '${job.latitude},${job.longitude}'
+        : Uri.encodeComponent(job.location);
     final Uri mapUrl = Uri.parse(
-      'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(location)}',
+      'https://www.google.com/maps/search/?api=1&query=$query',
     );
     try {
       await launchUrl(mapUrl, mode: LaunchMode.externalApplication);
@@ -28,9 +38,46 @@ class JobDetailsScreen extends StatelessWidget {
     }
   }
 
+  void _openPhotoViewer(BuildContext context, int initialIndex) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.88),
+      builder: (ctx) => _PhotoGalleryDialog(
+        photos: job.photos,
+        initialIndex: initialIndex,
+      ),
+    );
+  }
+
+  String? _resolveDistance(WorkerStats stats) {
+    if (job.distanceKm != null) {
+      if (job.distanceKm! < 0.1) return '< 0.1 km';
+      return '${job.distanceKm!.toStringAsFixed(1)} km';
+    }
+    return DistanceHelper.formatDistanceKm(
+      stats.latitude,
+      stats.longitude,
+      job.latitude,
+      job.longitude,
+    );
+  }
+
+  String _formatUrgencyLabel(String urgency) {
+    final upper = urgency.trim().toUpperCase();
+    return switch (upper) {
+      'URGENT' => 'Urgent',
+      'THIS_WEEK' => 'This week',
+      'TODAY' => 'Today',
+      _ => 'Flexible',
+    };
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.sevaColors;
+    final stats = ref.watch(workerFeedProvider).stats;
+    final distanceLabel = _resolveDistance(stats);
+
     return Scaffold(
       backgroundColor: c.bodyBg,
       appBar: SevaAppBar(
@@ -43,13 +90,17 @@ class JobDetailsScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _buildTitleCard(c),
+            _buildTitleCard(c, distanceLabel),
             const SizedBox(height: 14),
             _buildBudgetCard(c),
+            if (job.photos.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              _buildPhotoGallerySection(context, c),
+            ],
             const SizedBox(height: 14),
             _buildSection(
               c: c,
-              title: 'Job description',
+              title: 'Scope of work',
               icon: LucideIcons.fileText,
               child: Text(
                 job.description,
@@ -62,7 +113,7 @@ class JobDetailsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             SevaCard(
-              onTap: () => _openMap(job.location, context),
+              onTap: () => _openMap(context),
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -71,12 +122,16 @@ class JobDetailsScreen extends StatelessWidget {
                     children: [
                       Icon(LucideIcons.mapPin, size: 17, color: c.accent),
                       const SizedBox(width: 8),
-                      Text(
-                        'Location',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: c.textPrimary,
+                      Expanded(
+                        child: Text(
+                          'Service location',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: c.textPrimary,
+                          ),
                         ),
                       ),
                     ],
@@ -108,19 +163,20 @@ class JobDetailsScreen extends StatelessWidget {
                                 color: c.textPrimary,
                               ),
                             ),
-                            if (job.distanceKm != null) ...[
+                            if (distanceLabel != null) ...[
                               const SizedBox(height: 2),
                               Text(
-                                '${job.distanceKm!.toStringAsFixed(1)} km away from you',
+                                '$distanceLabel away from your base',
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: c.textSecondary,
+                                  fontFeatures: AppTheme.tabularFigures,
                                 ),
                               ),
                             ],
                             const SizedBox(height: 2),
                             Text(
-                              'Tap to view on full map',
+                              'Tap to open in Maps',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: c.accent,
@@ -130,13 +186,20 @@ class JobDetailsScreen extends StatelessWidget {
                           ],
                         ),
                       ),
-                      Icon(LucideIcons.externalLink,
-                          size: 16, color: c.textMuted),
+                      Icon(
+                        LucideIcons.externalLink,
+                        size: 16,
+                        color: c.textMuted,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 14),
                   AbsorbPointer(
-                    child: _EmbeddedMap(location: job.location),
+                    child: _EmbeddedMap(
+                      location: job.location,
+                      latitude: job.latitude,
+                      longitude: job.longitude,
+                    ),
                   ),
                 ],
               ),
@@ -144,21 +207,38 @@ class JobDetailsScreen extends StatelessWidget {
             const SizedBox(height: 14),
             _buildSection(
               c: c,
-              title: 'Job details',
+              title: 'Job summary',
               icon: LucideIcons.info,
               child: Column(
                 children: [
                   _buildDetailRow(
-                      c, LucideIcons.tag, 'Category', job.category),
+                    c,
+                    LucideIcons.tag,
+                    'Trade category',
+                    SevaTradeCatalog.match(job.category).label,
+                  ),
                   const SizedBox(height: 12),
                   _buildDetailRow(
-                      c, LucideIcons.clock, 'Posted', job.postedAt),
+                    c,
+                    LucideIcons.zap,
+                    'Urgency',
+                    _formatUrgencyLabel(job.urgency),
+                  ),
+                  if (job.postedAt.trim().isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _buildDetailRow(
+                      c,
+                      LucideIcons.clock,
+                      'Posted',
+                      job.postedAt,
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   _buildDetailRow(
                     c,
                     LucideIcons.activity,
                     'Status',
-                    job.isNew ? 'Newly posted' : 'Active',
+                    job.isNew ? 'Open for quotes' : 'Active',
                   ),
                 ],
               ),
@@ -172,7 +252,12 @@ class JobDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTitleCard(SevaLinkColors c) {
+  Widget _buildTitleCard(SevaLinkColors c, String? distanceLabel) {
+    final trade = SevaTradeCatalog.match(job.category);
+    final isUrgent = job.urgency.toUpperCase() == 'URGENT';
+    final approxArea = getApproximateLocation(job.location);
+    final areaLabel = approxArea.isNotEmpty ? approxArea : job.location;
+
     return SevaCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -181,19 +266,45 @@ class JobDetailsScreen extends StatelessWidget {
           Wrap(
             spacing: 8,
             runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (job.isNew)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: c.surface2,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+                  border: Border.all(color: c.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SvgPicture.asset(trade.svgAsset, width: 15, height: 15),
+                    const SizedBox(width: 5),
+                    Text(
+                      trade.label,
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isUrgent)
+                const SevaStatusBadge(
+                  label: 'Urgent',
+                  tone: SevaStatusTone.danger,
+                  icon: LucideIcons.zap,
+                )
+              else if (job.isNew)
                 const SevaStatusBadge(
                   label: 'New',
                   tone: SevaStatusTone.accent,
                 ),
-              SevaStatusBadge(
-                label: job.category,
-                tone: SevaStatusTone.neutral,
-              ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Text(
             job.title,
             style: TextStyle(
@@ -205,22 +316,28 @@ class JobDetailsScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              Expanded(
-                child: _buildMetaPill(
+              if (areaLabel.trim().isNotEmpty)
+                _buildMetaToken(c, LucideIcons.mapPin, areaLabel),
+              if (distanceLabel != null)
+                _buildMetaToken(
                   c,
-                  LucideIcons.mapPin,
-                  job.location +
-                      (job.distanceKm != null
-                          ? ' (${job.distanceKm!.toStringAsFixed(1)} km)'
-                          : ''),
+                  LucideIcons.navigation,
+                  distanceLabel,
+                  mono: true,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: _buildMetaPill(c, LucideIcons.clock, job.postedAt),
-              ),
+              if (job.postedAt.trim().isNotEmpty)
+                _buildMetaToken(c, LucideIcons.clock, job.postedAt),
+              if (job.photos.isNotEmpty)
+                _buildMetaToken(
+                  c,
+                  LucideIcons.camera,
+                  '${job.photos.length} ${job.photos.length == 1 ? 'photo' : 'photos'}',
+                  mono: true,
+                ),
             ],
           ),
         ],
@@ -228,11 +345,16 @@ class JobDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMetaPill(SevaLinkColors c, IconData icon, String label) {
+  Widget _buildMetaToken(
+    SevaLinkColors c,
+    IconData icon,
+    String label, {
+    bool mono = false,
+  }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: c.cardBg2,
+        color: c.surface2,
         borderRadius: BorderRadius.circular(AppTheme.radiusTag),
         border: Border.all(color: c.border),
       ),
@@ -246,11 +368,16 @@ class JobDetailsScreen extends StatelessWidget {
               label,
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
-              style: TextStyle(
-                fontSize: 12,
-                color: c.textSecondary,
-                fontWeight: FontWeight.w500,
-              ),
+              style: mono
+                  ? AppTheme.monoTextStyle(
+                      fontSize: 12,
+                      color: c.textSecondary,
+                    )
+                  : TextStyle(
+                      fontSize: 12,
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
             ),
           ),
         ],
@@ -278,23 +405,67 @@ class JobDetailsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Budget range',
+                  'Client budget range',
                   style: TextStyle(color: c.textSecondary, fontSize: 12),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Rs. ${job.minBudget} - ${job.maxBudget}',
-                  style: TextStyle(
+                  '${SevaCurrency.formatLkr(job.minBudget)} – ${SevaCurrency.formatLkr(job.maxBudget)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.monoTextStyle(
                     color: c.textPrimary,
-                    fontSize: 20,
+                    fontSize: 18,
                     fontWeight: FontWeight.w600,
-                    fontFeatures: AppTheme.tabularFigures,
                   ),
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildPhotoGallerySection(BuildContext context, SevaLinkColors c) {
+    return _buildSection(
+      c: c,
+      title: 'Site photos (${job.photos.length})',
+      icon: LucideIcons.camera,
+      child: SizedBox(
+        height: 118,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: job.photos.length,
+          separatorBuilder: (_, _) => const SizedBox(width: 10),
+          itemBuilder: (context, index) {
+            final photoUrl = job.photos[index];
+            return SevaTapScale(
+              onTap: () => _openPhotoViewer(context, index),
+              child: Container(
+                width: 150,
+                height: 118,
+                decoration: BoxDecoration(
+                  color: c.surface2,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                  border: Border.all(color: c.border),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Image.network(
+                  photoUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Center(
+                    child: Icon(
+                      LucideIcons.imageOff,
+                      size: 24,
+                      color: c.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -314,12 +485,16 @@ class JobDetailsScreen extends StatelessWidget {
             children: [
               Icon(icon, size: 17, color: c.accent),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: c.textPrimary,
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: c.textPrimary,
+                  ),
                 ),
               ),
             ],
@@ -372,6 +547,8 @@ class JobDetailsScreen extends StatelessWidget {
   }
 
   Widget _buildClientCard(SevaLinkColors c) {
+    final displayName =
+        job.clientName.trim().isNotEmpty ? job.clientName.trim() : 'Client';
     return SevaCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -396,14 +573,16 @@ class JobDetailsScreen extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              const SevaAvatar(name: 'Client', radius: 24, verified: true),
+              SevaAvatar(name: displayName, radius: 24, verified: true),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Client',
+                      displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -416,12 +595,16 @@ class JobDetailsScreen extends StatelessWidget {
                         Icon(LucideIcons.badgeCheck,
                             size: 14, color: c.positive),
                         const SizedBox(width: 4),
-                        Text(
-                          'Verified client',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: c.positive,
-                            fontWeight: FontWeight.w500,
+                        Flexible(
+                          child: Text(
+                            'Verified client',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: c.positive,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
                       ],
@@ -472,9 +655,104 @@ class JobDetailsScreen extends StatelessWidget {
   }
 }
 
+class _PhotoGalleryDialog extends StatefulWidget {
+  const _PhotoGalleryDialog({
+    required this.photos,
+    required this.initialIndex,
+  });
+
+  final List<String> photos;
+  final int initialIndex;
+
+  @override
+  State<_PhotoGalleryDialog> createState() => _PhotoGalleryDialogState();
+}
+
+class _PhotoGalleryDialogState extends State<_PhotoGalleryDialog> {
+  late final PageController _pageController;
+  late int _currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex;
+    _pageController = PageController(initialPage: widget.initialIndex);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Photo ${_currentIndex + 1} of ${widget.photos.length}',
+                style: AppTheme.monoTextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const Spacer(),
+              IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(LucideIcons.x, color: Colors.white),
+                tooltip: 'Close',
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 360,
+            child: PageView.builder(
+              controller: _pageController,
+              itemCount: widget.photos.length,
+              onPageChanged: (i) => setState(() => _currentIndex = i),
+              itemBuilder: (context, index) {
+                return InteractiveViewer(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+                    child: Image.network(
+                      widget.photos[index],
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const Center(
+                        child: Icon(
+                          LucideIcons.imageOff,
+                          color: Colors.white70,
+                          size: 36,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _EmbeddedMap extends StatefulWidget {
   final String location;
-  const _EmbeddedMap({required this.location});
+  final double? latitude;
+  final double? longitude;
+  const _EmbeddedMap({
+    required this.location,
+    this.latitude,
+    this.longitude,
+  });
 
   @override
   State<_EmbeddedMap> createState() => _EmbeddedMapState();
@@ -487,7 +765,12 @@ class _EmbeddedMapState extends State<_EmbeddedMap> {
   @override
   void initState() {
     super.initState();
-    _loadCoordinates();
+    if (widget.latitude != null && widget.longitude != null) {
+      _target = LatLng(widget.latitude!, widget.longitude!);
+      _isLoading = false;
+    } else {
+      _loadCoordinates();
+    }
   }
 
   Future<void> _loadCoordinates() async {
@@ -521,16 +804,16 @@ class _EmbeddedMapState extends State<_EmbeddedMap> {
 
     if (_target == null) {
       return SizedBox(
-        height: 140,
+        height: 120,
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(LucideIcons.mapPinOff, color: c.textMuted, size: 28),
+              Icon(LucideIcons.mapPinOff, color: c.textMuted, size: 26),
               const SizedBox(height: 8),
               Flexible(
                 child: Text(
-                  'Could not load map for ${widget.location}',
+                  'Map preview unavailable for ${widget.location}',
                   style: TextStyle(color: c.textSecondary, fontSize: 13),
                   textAlign: TextAlign.center,
                   maxLines: 3,
@@ -544,7 +827,7 @@ class _EmbeddedMapState extends State<_EmbeddedMap> {
     }
 
     return Container(
-      height: 190,
+      height: 184,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppTheme.radiusControl),
         border: Border.all(color: c.border),

@@ -150,17 +150,21 @@ class _EditClientProfileScreenState
 
     return Scaffold(
       backgroundColor: c.bodyBg,
-      appBar: SevaAppBar(
-        title: 'Edit profile',
-        showBack: true,
-        onBack: () => context.pop(),
-      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
         child: Form(
           key: _formKey,
           child: Column(
             children: [
+              SevaCanopyHeader(
+                greeting: 'Edit profile',
+                subtitle: 'Keep your contact details up to date',
+                showBack: true,
+                onBack: () => context.pop(),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
               // Avatar Card
               SevaCard(
                 padding: const EdgeInsets.symmetric(vertical: 24),
@@ -305,6 +309,9 @@ class _EditClientProfileScreenState
                 onPressed: () => context.pop(),
               ),
               const SizedBox(height: 20),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

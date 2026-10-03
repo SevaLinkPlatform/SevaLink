@@ -90,89 +90,114 @@ class _ClientProfileScreenState extends ConsumerState<ClientProfileScreen> {
 
     return Scaffold(
       backgroundColor: c.bodyBg,
-      appBar: SevaAppBar(
-        title: 'My profile',
-        showBack: true,
-        onBack: () {
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            context.go('/client/home');
-          }
-        },
-      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            // Identity Card
-            SevaCard(
-              padding: const EdgeInsets.all(20),
+            SevaCanopyHeader(
+              greeting: fullName,
+              subtitle: 'Client account',
+              showBack: widget.showBottomNav,
+              onBack: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/client/home');
+                }
+              },
+              overlappingBottom: SevaCard(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        SevaAvatar(
+                          imageUrl: networkImageUrl,
+                          name: fullName,
+                          radius: 34,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                fullName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                  color: c.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                email,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    _buildActivityRow(c, jobStatsAsync),
+                    const SizedBox(height: 16),
+                    SevaButton(
+                      label: 'Edit profile',
+                      icon: LucideIcons.pencil,
+                      onPressed: () => context.push('/client/edit-profile'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                widget.showBottomNav ? 28 : 108,
+              ),
               child: Column(
                 children: [
-                  SevaAvatar(
-                    imageUrl: networkImageUrl,
-                    name: fullName,
-                    radius: 40,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    fullName,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: c.textPrimary,
+                  // Contact Details
+                  SevaCard(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        _buildDetailRow(c, LucideIcons.mail, 'Email', email),
+                        Divider(color: c.divider, height: 24),
+                        _buildDetailRow(c, LucideIcons.phone, 'Phone', phone),
+                        Divider(color: c.divider, height: 24),
+                        _buildDetailRow(
+                          c,
+                          LucideIcons.mapPin,
+                          'Location',
+                          location,
+                        ),
+                        Divider(color: c.divider, height: 24),
+                        _buildDetailRow(
+                          c,
+                          LucideIcons.calendar,
+                          'Member since',
+                          memberSince,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Client',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: c.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  SevaButton(
-                    label: 'Edit profile',
-                    icon: Icons.edit_outlined,
-                    onPressed: () => context.push('/client/edit-profile'),
-                  ),
+                  const SizedBox(height: 16),
+
+                  // Settings (including Dark mode toggle)
+                  _buildSettingsCard(c, themeMode),
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-
-            // Contact Details
-            SevaCard(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  _buildDetailRow(c, LucideIcons.mail, 'Email', email),
-                  Divider(color: c.divider, height: 24),
-                  _buildDetailRow(c, LucideIcons.phone, 'Phone', phone),
-                  Divider(color: c.divider, height: 24),
-                  _buildDetailRow(c, LucideIcons.mapPin, 'Location', location),
-                  Divider(color: c.divider, height: 24),
-                  _buildDetailRow(
-                    c,
-                    LucideIcons.calendar,
-                    'Member since',
-                    memberSince,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Activity
-            _buildActivityCard(c, jobStatsAsync),
-            const SizedBox(height: 16),
-
-            // Settings (including Dark mode toggle)
-            _buildSettingsCard(c, themeMode),
-            const SizedBox(height: 28),
           ],
         ),
       ),
@@ -223,45 +248,42 @@ class _ClientProfileScreenState extends ConsumerState<ClientProfileScreen> {
     );
   }
 
-  Widget _buildActivityCard(
+  Widget _buildActivityRow(
     SevaLinkColors c,
     AsyncValue<Map<String, dynamic>> jobStatsAsync,
   ) {
-    return SevaCard(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Activity',
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: c.textPrimary,
-            ),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+      decoration: BoxDecoration(
+        color: c.cardBg2,
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        border: Border.all(color: c.border),
+      ),
+      child: jobStatsAsync.when(
+        data: (stats) {
+          final jobsPosted = stats['total']?.toString() ?? '0';
+          final completed = stats['done']?.toString() ?? '0';
+          return Row(
+            children: [
+              Expanded(child: _buildStatColumn(c, jobsPosted, 'Jobs posted')),
+              Container(width: 1, height: 32, color: c.divider),
+              Expanded(child: _buildStatColumn(c, completed, 'Completed')),
+            ],
+          );
+        },
+        loading: () => Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(color: c.accent, strokeWidth: 2),
           ),
-          const SizedBox(height: 16),
-          jobStatsAsync.when(
-            data: (stats) {
-              final jobsPosted = stats['total']?.toString() ?? '0';
-              final completed = stats['done']?.toString() ?? '0';
-              return Row(
-                children: [
-                  Expanded(child: _buildStatColumn(c, jobsPosted, 'Jobs posted')),
-                  Container(width: 1, height: 36, color: c.divider),
-                  Expanded(child: _buildStatColumn(c, completed, 'Completed')),
-                ],
-              );
-            },
-            loading: () => Center(
-              child: CircularProgressIndicator(color: c.accent),
-            ),
-            error: (_, _) => Text(
-              'Error loading stats',
-              style: TextStyle(color: c.textMuted, fontSize: 13),
-            ),
+        ),
+        error: (_, _) => Center(
+          child: Text(
+            'Activity unavailable',
+            style: TextStyle(color: c.textMuted, fontSize: 12.5),
           ),
-        ],
+        ),
       ),
     );
   }

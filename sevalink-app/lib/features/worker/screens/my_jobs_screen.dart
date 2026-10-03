@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../../../core/themes/app_theme.dart';
 import '../../../core/themes/seva_motion.dart';
+import '../../../core/utils/location_helper.dart';
+import '../../../core/utils/seva_currency.dart';
 import '../../../providers/worker_jobs_list_provider.dart';
 import '../../../shared/widgets/seva_widgets.dart';
 
@@ -16,24 +19,14 @@ class MyJobsScreen extends ConsumerStatefulWidget {
 }
 
 class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late TabController _tabController;
-  int _tabIndex = 0;
+    with WidgetsBindingObserver {
+  int _selectedFilterIndex = 0; // 0=In progress, 1=Pending, 2=Completed
   int _prevCompletedCount = -1;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    _tabController.addListener(_onTabChanged);
     WidgetsBinding.instance.addObserver(this);
-  }
-
-  void _onTabChanged() {
-    if (!mounted) return;
-    if (_tabController.index != _tabIndex) {
-      setState(() => _tabIndex = _tabController.index);
-    }
   }
 
   @override
@@ -46,8 +39,6 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _tabController.removeListener(_onTabChanged);
-    _tabController.dispose();
     super.dispose();
   }
 
@@ -70,9 +61,8 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
       if (_prevCompletedCount >= 0 && completed.length > _prevCompletedCount) {
         _prevCompletedCount = completed.length;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _tabController.index != 2) {
-            _tabController.animateTo(2);
-            setState(() => _tabIndex = 2);
+          if (mounted && _selectedFilterIndex != 2) {
+            setState(() => _selectedFilterIndex = 2);
           }
         });
       } else {
@@ -91,18 +81,14 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
           _buildHeader(c, active.length, pending.length, completed.length),
           Expanded(
             child: isLoading
-                ? Padding(
+                ? ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    child: Column(
-                      children: List.generate(
-                        3,
-                        (_) => const Padding(
-                          padding: EdgeInsets.only(bottom: 12),
-                          child: SevaSkeleton(
-                            height: 128,
-                            radius: AppTheme.radiusCard,
-                          ),
-                        ),
+                    itemCount: 3,
+                    itemBuilder: (_, _) => const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: SevaSkeleton(
+                        height: 138,
+                        radius: AppTheme.radiusCard,
                       ),
                     ),
                   )
@@ -112,16 +98,21 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
                         title: 'Failed to load jobs',
                         message: error.replaceAll('Exception: ', ''),
                         actionLabel: 'Try again',
-                        onAction: () =>
-                            ref.read(workerJobsListProvider.notifier).loadJobs(),
+                        onAction: () => ref
+                            .read(workerJobsListProvider.notifier)
+                            .loadJobs(),
                       )
                     : AnimatedSwitcher(
                         duration: SevaMotion.medium,
                         switchInCurve: SevaMotion.easeOut,
                         switchOutCurve: SevaMotion.easeOut,
                         child: KeyedSubtree(
-                          key: ValueKey(_tabIndex),
-                          child: _buildTabContent(active, pending, completed),
+                          key: ValueKey(_selectedFilterIndex),
+                          child: _buildFilteredList(
+                            active,
+                            pending,
+                            completed,
+                          ),
                         ),
                       ),
           ),
@@ -130,7 +121,7 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
     );
   }
 
-  Widget _buildTabContent(
+  Widget _buildFilteredList(
     List<WorkerJob> active,
     List<WorkerJob> pending,
     List<WorkerJob> completed,
@@ -138,24 +129,30 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
     Future<void> onRefresh() =>
         ref.read(workerJobsListProvider.notifier).loadJobs();
 
-    switch (_tabIndex) {
+    switch (_selectedFilterIndex) {
       case 0:
-        return _JobList(
+        return _JobDocketList(
           jobs: active,
-          emptyLabel: 'No in-progress jobs right now',
+          emptyTitle: 'No active jobs right now',
+          emptyMessage:
+              'Accepted quotes and ongoing assignments appear here. Pull down to refresh.',
           onRefresh: onRefresh,
         );
       case 1:
-        return _JobList(
+        return _JobDocketList(
           jobs: pending,
-          emptyLabel: 'No pending quotes right now',
+          emptyTitle: 'No pending quotes',
+          emptyMessage:
+              'Quotes awaiting client approval will appear here. Pull down to refresh.',
           onRefresh: onRefresh,
         );
       case 2:
       default:
-        return _JobList(
+        return _JobDocketList(
           jobs: completed,
-          emptyLabel: 'No completed jobs yet',
+          emptyTitle: 'No completed jobs yet',
+          emptyMessage:
+              'Finished jobs with confirmed payment are archived here.',
           onRefresh: onRefresh,
         );
     }
@@ -173,42 +170,98 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
         border: Border(bottom: BorderSide(color: c.border, width: 1)),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Row(
               children: [
                 _summaryChip(c, '$active', 'In progress', c.accent),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 _summaryChip(c, '$pending', 'Pending', c.warning),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 _summaryChip(c, '$completed', 'Completed', c.positive),
               ],
             ),
           ),
-          TabBar(
-            controller: _tabController,
-            onTap: (index) => setState(() => _tabIndex = index),
-            indicatorColor: c.accent,
-            indicatorWeight: 2.5,
-            dividerColor: Colors.transparent,
-            labelColor: c.accent,
-            unselectedLabelColor: c.textMuted,
-            labelStyle: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
+          Divider(height: 1, color: c.border),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _buildStadiumFilter(
+                    c,
+                    index: 0,
+                    label: 'In progress ($active)',
+                    icon: LucideIcons.wrench,
+                  ),
+                  const SizedBox(width: 8),
+                  _buildStadiumFilter(
+                    c,
+                    index: 1,
+                    label: 'Pending ($pending)',
+                    icon: LucideIcons.clock,
+                  ),
+                  const SizedBox(width: 8),
+                  _buildStadiumFilter(
+                    c,
+                    index: 2,
+                    label: 'Completed ($completed)',
+                    icon: LucideIcons.checkCircle2,
+                  ),
+                ],
+              ),
             ),
-            unselectedLabelStyle: const TextStyle(
-              fontWeight: FontWeight.w500,
-              fontSize: 13,
-            ),
-            tabs: [
-              Tab(text: 'In progress ($active)'),
-              Tab(text: 'Pending ($pending)'),
-              Tab(text: 'Completed ($completed)'),
-            ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildStadiumFilter(
+    SevaLinkColors c, {
+    required int index,
+    required String label,
+    required IconData icon,
+  }) {
+    final selected = _selectedFilterIndex == index;
+    return SevaTapScale(
+      onTap: () => setState(() => _selectedFilterIndex = index),
+      child: AnimatedContainer(
+        duration: SevaMotion.fast,
+        curve: SevaMotion.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? c.accent : c.cardBg2,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? c.accent : c.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 13.5,
+              color: selected ? Colors.white : c.textSecondary,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: selected ? Colors.white : c.textSecondary,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                fontFeatures: AppTheme.tabularFigures,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -221,7 +274,7 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
   ) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
         decoration: BoxDecoration(
           color: c.cardBg2,
           borderRadius: BorderRadius.circular(AppTheme.radiusControl),
@@ -231,19 +284,21 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
           children: [
             Text(
               count,
-              style: TextStyle(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.monoTextStyle(
                 color: toneColor,
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
-                fontFeatures: AppTheme.tabularFigures,
               ),
             ),
             const SizedBox(height: 2),
             Text(
               label,
-              style: TextStyle(color: c.textSecondary, fontSize: 11),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.textSecondary, fontSize: 11),
             ),
           ],
         ),
@@ -252,14 +307,16 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
   }
 }
 
-class _JobList extends StatelessWidget {
+class _JobDocketList extends StatelessWidget {
   final List<WorkerJob> jobs;
-  final String emptyLabel;
+  final String emptyTitle;
+  final String emptyMessage;
   final RefreshCallback? onRefresh;
 
-  const _JobList({
+  const _JobDocketList({
     required this.jobs,
-    required this.emptyLabel,
+    required this.emptyTitle,
+    required this.emptyMessage,
     this.onRefresh,
   });
 
@@ -272,22 +329,53 @@ class _JobList extends StatelessWidget {
       content = LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          child: SizedBox(
-            height: constraints.maxHeight,
-            child: SevaEmptyState(
-              icon: LucideIcons.briefcase,
-              title: emptyLabel,
-              message: 'Pull down to refresh',
+          padding: const EdgeInsets.all(16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: constraints.maxHeight > 32
+                  ? constraints.maxHeight - 32
+                  : 0,
+            ),
+            child: Center(
+              child: SevaCard(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SevaIllustration.emptyRequests(height: 132),
+                    const SizedBox(height: 14),
+                    Text(
+                      emptyTitle,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      emptyMessage,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: c.textSecondary,
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
       );
     } else {
       content = ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
         physics: const AlwaysScrollableScrollPhysics(),
         itemCount: jobs.length,
-        itemBuilder: (context, i) => _JobCard(job: jobs[i]),
+        itemBuilder: (context, i) => _DocketCard(job: jobs[i]),
       );
     }
 
@@ -302,9 +390,9 @@ class _JobList extends StatelessWidget {
   }
 }
 
-class _JobCard extends StatelessWidget {
+class _DocketCard extends StatelessWidget {
   final WorkerJob job;
-  const _JobCard({required this.job});
+  const _DocketCard({required this.job});
 
   String get _statusKey {
     switch (job.status) {
@@ -317,43 +405,27 @@ class _JobCard extends StatelessWidget {
     }
   }
 
-  IconData get _statusIcon {
-    switch (job.status) {
-      case JobStatus.active:
-        return LucideIcons.playCircle;
-      case JobStatus.pending:
-        return LucideIcons.clock;
-      case JobStatus.completed:
-        return LucideIcons.checkCircle2;
+  String _formatBudget(String raw) {
+    final cleaned = raw.replaceAll('Rs.', '').replaceAll(',', '').trim();
+    final numVal = num.tryParse(cleaned);
+    if (numVal != null) {
+      return SevaCurrency.formatLkr(numVal);
     }
+    return raw;
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.sevaColors;
-
-    final Color iconColor;
-    final Color iconBg;
-    switch (job.status) {
-      case JobStatus.active:
-        iconColor = c.accent;
-        iconBg = c.accentSoft;
-        break;
-      case JobStatus.pending:
-        iconColor = c.warning;
-        iconBg = c.warningBg;
-        break;
-      case JobStatus.completed:
-        iconColor = c.positive;
-        iconBg = c.positiveBg;
-        break;
-    }
+    final trade = SevaTradeCatalog.match(job.category ?? '');
+    final approxArea = getApproximateLocation(job.location);
+    final areaLabel = approxArea.isNotEmpty ? approxArea : job.location;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SevaCard(
         onTap: () => context.push('/worker/jobs/${job.id}/timeline'),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -363,11 +435,13 @@ class _JobCard extends StatelessWidget {
                 Container(
                   width: 40,
                   height: 40,
+                  padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
-                    color: iconBg,
+                    color: c.surface2,
                     borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                    border: Border.all(color: c.border),
                   ),
-                  child: Icon(_statusIcon, color: iconColor, size: 20),
+                  child: SvgPicture.asset(trade.svgAsset),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -376,22 +450,27 @@ class _JobCard extends StatelessWidget {
                     children: [
                       Text(
                         job.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           color: c.textPrimary,
+                          height: 1.25,
                         ),
                       ),
-                      if (job.category != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          job.category!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: c.textSecondary,
-                          ),
+                      const SizedBox(height: 2),
+                      Text(
+                        job.category != null && job.category!.trim().isNotEmpty
+                            ? job.category!
+                            : trade.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: c.textMuted,
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
@@ -401,35 +480,79 @@ class _JobCard extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Divider(height: 1, color: c.divider),
-            const SizedBox(height: 12),
-            _infoRow(LucideIcons.user, job.clientName, c),
-            const SizedBox(height: 6),
-            _infoRow(LucideIcons.mapPin, job.location, c),
-            const SizedBox(height: 6),
-            _infoRow(LucideIcons.calendar, job.date, c),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (job.clientName.trim().isNotEmpty)
+                  _DocketToken(
+                    icon: LucideIcons.user,
+                    label: job.clientName.trim(),
+                  ),
+                if (areaLabel.trim().isNotEmpty)
+                  _DocketToken(
+                    icon: LucideIcons.mapPin,
+                    label: areaLabel.trim(),
+                  ),
+                if (job.date.trim().isNotEmpty)
+                  _DocketToken(
+                    icon: LucideIcons.calendar,
+                    label: job.date.trim(),
+                    mono: true,
+                  ),
+              ],
+            ),
             const SizedBox(height: 12),
             Row(
               children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: c.cardBg2,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusTag),
-                    border: Border.all(color: c.border),
-                  ),
-                  child: Text(
-                    job.budget,
-                    style: TextStyle(
-                      color: c.textPrimary,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                      fontFeatures: AppTheme.tabularFigures,
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.surface2,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Text(
+                      _formatBudget(job.budget),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.monoTextStyle(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ),
-                const Spacer(),
-                Icon(LucideIcons.chevronRight, size: 16, color: c.textMuted),
+                const SizedBox(width: 10),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      job.status == JobStatus.active ? 'Update' : 'Timeline',
+                      style: TextStyle(
+                        color: job.status == JobStatus.active
+                            ? c.accent
+                            : c.textSecondary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: 16,
+                      color: job.status == JobStatus.active
+                          ? c.accent
+                          : c.textMuted,
+                    ),
+                  ],
+                ),
               ],
             ),
           ],
@@ -437,21 +560,53 @@ class _JobCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _infoRow(IconData icon, String text, SevaLinkColors c) {
-    return Row(
-      children: [
-        Icon(icon, size: 14, color: c.textMuted),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            text,
-            style: TextStyle(color: c.textSecondary, fontSize: 13),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+class _DocketToken extends StatelessWidget {
+  const _DocketToken({
+    required this.icon,
+    required this.label,
+    this.mono = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final bool mono;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sevaColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12.5, color: c.textMuted),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: mono
+                  ? AppTheme.monoTextStyle(
+                      fontSize: 11.5,
+                      color: c.textSecondary,
+                    )
+                  : TextStyle(
+                      fontSize: 11.5,
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

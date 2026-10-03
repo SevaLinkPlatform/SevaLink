@@ -8,6 +8,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../core/utils/seva_currency.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/theme_provider.dart';
 import '../../../providers/worker_feed_provider.dart';
@@ -45,6 +46,7 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
   int? _selectedCategoryId;
   double? _selectedLatitude;
   double? _selectedLongitude;
+  String _selectedRateType = 'PER_HOUR';
 
   List<dynamic> _myReviews = [];
   bool _isLoadingReviews = false;
@@ -94,6 +96,7 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     _selectedCategoryId = stats.categoryId;
     _selectedLatitude = stats.latitude;
     _selectedLongitude = stats.longitude;
+    _selectedRateType = stats.rateType.isNotEmpty ? stats.rateType : 'PER_HOUR';
 
     final extra = authState.profileExtra;
     if (extra.profileImagePath != null) {
@@ -343,6 +346,7 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
             latitude: _selectedLatitude,
             longitude: _selectedLongitude,
             experienceYears: int.tryParse(_experienceController.text.trim()) ?? 0,
+            rateType: _selectedRateType,
           );
 
       if (!mounted) return;
@@ -432,6 +436,8 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
           _selectedCategoryId = stats.categoryId;
           _selectedLatitude = stats.latitude;
           _selectedLongitude = stats.longitude;
+          _selectedRateType =
+              stats.rateType.isNotEmpty ? stats.rateType : 'PER_HOUR';
           _skillTags = stats.skills.isNotEmpty
               ? List.from(stats.skills)
               : ['Electrician', 'AC Repair', 'Wiring'];
@@ -442,34 +448,62 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     final stats = ref.watch(workerFeedProvider).stats;
     final jobsState = ref.watch(workerJobsListProvider);
     final isDarkMode = ref.watch(themeProvider) == ThemeMode.dark;
+    final rateUnit = SevaCurrency.formatRateUnit(stats.rateType);
+    final categoryLabel = stats.categoryName != null && stats.categoryName!.isNotEmpty
+        ? stats.categoryName!
+        : 'Specialist';
 
     return Scaffold(
       backgroundColor: c.bodyBg,
-      appBar: SevaAppBar(
-        title: 'My profile',
-        showBack: widget.showBackButton,
-        actions: [
-          IconButton(
-            onPressed: () => setState(() => _isEditing = !_isEditing),
-            icon: Icon(
-              _isEditing ? LucideIcons.x : LucideIcons.pencil,
-              color: c.textPrimary,
-              size: 19,
-            ),
-            tooltip: _isEditing ? 'Cancel edit' : 'Edit profile',
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
         child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildAvatarCard(c, stats),
-              const SizedBox(height: 16),
+              SevaCanopyHeader(
+                greeting: _nameController.text.isNotEmpty
+                    ? _nameController.text
+                    : 'Specialist profile',
+                subtitle: '$categoryLabel · $rateUnit',
+                showBack: widget.showBackButton,
+                trailingAction: SevaTapScale(
+                  onTap: () => setState(() => _isEditing = !_isEditing),
+                  child: Tooltip(
+                    message: _isEditing ? 'Cancel edit' : 'Edit profile',
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2B2623),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(0xFF3A332F),
+                          width: 1,
+                        ),
+                      ),
+                      child: Icon(
+                        _isEditing ? LucideIcons.x : LucideIcons.pencil,
+                        color: const Color(0xFFFAF8F5),
+                        size: 18,
+                      ),
+                    ),
+                  ),
+                ),
+                overlappingBottom: _buildAvatarCard(c, stats),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  16,
+                  16,
+                  widget.showBackButton ? 40 : 108,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildVerificationStatusCard(c, stats),
+                    const SizedBox(height: 16),
               _buildSection(c, 'Personal information', [
                 _buildField(
                   c: c,
@@ -599,9 +633,94 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
               ] else ...[
                 _buildLogoutButton(c),
               ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildVerificationStatusCard(SevaLinkColors c, WorkerStats stats) {
+    final normalized = stats.status.trim().toUpperCase();
+    final isVerified = normalized == 'VERIFIED';
+    final isRejected = normalized == 'REJECTED';
+    final badgeTone = isVerified
+        ? SevaStatusTone.positive
+        : (isRejected ? SevaStatusTone.danger : SevaStatusTone.warning);
+    final title = isVerified
+        ? 'Identity verified'
+        : (isRejected ? 'Verification rejected' : 'Verification pending');
+    final subtitle = isVerified
+        ? 'NIC and police clearance verified. You can quote on open requests.'
+        : (isRejected
+            ? (stats.rejectionReason?.isNotEmpty == true
+                ? stats.rejectionReason!
+                : 'Please review your submitted documents with support.')
+            : 'Physical NIC verification is in review before quoting is enabled.');
+    final icon = isVerified
+        ? LucideIcons.shieldCheck
+        : (isRejected ? LucideIcons.shieldAlert : LucideIcons.clock);
+    final iconColor = isVerified
+        ? c.positive
+        : (isRejected ? c.danger : c.warning);
+    final iconBg = isVerified
+        ? c.positiveBg
+        : (isRejected ? c.dangerBg : c.warningBg);
+
+    return SevaCard(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: iconBg,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, color: iconColor, size: 19),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                    SevaStatusBadge(
+                      label: normalized.isEmpty ? 'PENDING' : normalized,
+                      tone: badgeTone,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: c.textSecondary,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -866,7 +985,10 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
         DropdownMenuItem(value: 3, child: Text('Carpentry')),
         DropdownMenuItem(value: 4, child: Text('Cleaning')),
         DropdownMenuItem(value: 5, child: Text('Painting')),
-        DropdownMenuItem(value: 6, child: Text('General')),
+        DropdownMenuItem(value: 6, child: Text('Mechanic')),
+        DropdownMenuItem(value: 7, child: Text('Gardener')),
+        DropdownMenuItem(value: 8, child: Text('Technician')),
+        DropdownMenuItem(value: 9, child: Text('General')),
       ],
       onChanged: (val) => setState(() => _selectedCategoryId = val),
       validator: (val) => val == null ? 'Required' : null,
@@ -876,57 +998,116 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
   Widget _buildRateField(SevaLinkColors c) {
     final color = _isEditing ? c.accent : c.textMuted;
     final fillColor = _isEditing ? c.inputFill : c.cardBg2;
-    return TextFormField(
-      controller: _rateController,
-      enabled: _isEditing,
-      keyboardType: TextInputType.number,
-      style: TextStyle(
-        fontSize: 14,
-        color: c.textPrimary,
-        fontWeight: FontWeight.w500,
-        fontFeatures: AppTheme.tabularFigures,
-      ),
-      decoration: InputDecoration(
-        labelText: 'Hourly rate',
-        labelStyle: TextStyle(
-          fontSize: 13,
-          color: _isEditing ? c.textSecondary : c.textMuted,
+    final isPerTask = _selectedRateType.toUpperCase() == 'PER_TASK';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Pricing model',
+          style: TextStyle(fontSize: 13, color: c.textSecondary),
         ),
-        prefixIcon: Center(
-          widthFactor: 1.0,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Text(
-              'LKR',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: color,
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _buildRateTypePill(c, label: 'Per hour', value: 'PER_HOUR'),
+            _buildRateTypePill(c, label: 'Per task', value: 'PER_TASK'),
+          ],
+        ),
+        const SizedBox(height: 12),
+        TextFormField(
+          controller: _rateController,
+          enabled: _isEditing,
+          keyboardType: TextInputType.number,
+          style: TextStyle(
+            fontSize: 14,
+            color: c.textPrimary,
+            fontWeight: FontWeight.w500,
+            fontFeatures: AppTheme.tabularFigures,
+          ),
+          decoration: InputDecoration(
+            labelText: isPerTask ? 'Task rate' : 'Hourly rate',
+            suffixText: isPerTask ? 'per task' : 'per hour',
+            suffixStyle: TextStyle(
+              fontSize: 12,
+              color: c.textMuted,
+              fontWeight: FontWeight.w500,
+            ),
+            labelStyle: TextStyle(
+              fontSize: 13,
+              color: _isEditing ? c.textSecondary : c.textMuted,
+            ),
+            prefixIcon: Center(
+              widthFactor: 1.0,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Text(
+                  'Rs.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
               ),
             ),
+            filled: true,
+            fillColor: fillColor,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.accent, width: 1.5),
+            ),
+            disabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.border),
+            ),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           ),
         ),
-        filled: true,
-        fillColor: fillColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-          borderSide: BorderSide(color: c.border),
+      ],
+    );
+  }
+
+  Widget _buildRateTypePill(
+    SevaLinkColors c, {
+    required String label,
+    required String value,
+  }) {
+    final selected = _selectedRateType.toUpperCase() == value;
+    final pill = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: ShapeDecoration(
+        color: selected ? c.accentSoft : c.cardBg2,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: selected ? c.accent : c.border,
+            width: selected ? 1.2 : 1,
+          ),
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-          borderSide: BorderSide(color: c.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-          borderSide: BorderSide(color: c.accent, width: 1.5),
-        ),
-        disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-          borderSide: BorderSide(color: c.border),
-        ),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: selected ? c.accent : c.textSecondary,
+          fontSize: 12.5,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        ),
+      ),
+    );
+    if (!_isEditing) return pill;
+    return SevaTapScale(
+      onTap: () => setState(() => _selectedRateType = value),
+      child: pill,
     );
   }
 
@@ -1253,6 +1434,12 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
     final clientName = client['fullName'] as String? ?? 'Client';
     final rating = (review['rating'] as num?)?.toInt() ?? 0;
     final comment = review['comment'] as String? ?? '';
+    final tagsRaw = review['tags'] as String? ?? '';
+    final tags = tagsRaw
+        .split(',')
+        .map((t) => t.trim())
+        .where((t) => t.isNotEmpty)
+        .toList();
     final createdAt = review['createdAt'] as String?;
     final dateLabel = _formatReviewDate(createdAt);
 
@@ -1312,6 +1499,35 @@ class _WorkerProfileScreenState extends ConsumerState<WorkerProfileScreen> {
               ),
             ],
           ),
+          if (tags.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: tags
+                  .map(
+                    (tag) => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: ShapeDecoration(
+                        color: c.accentSoft,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: Text(
+                        tag,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: c.accent,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
           if (comment.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(

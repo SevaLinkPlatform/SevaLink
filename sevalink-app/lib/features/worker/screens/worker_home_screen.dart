@@ -842,12 +842,16 @@ class _KycVerificationBanner extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          isRejected ? 'Update profile' : 'View profile',
-                          style: TextStyle(
-                            color: fg,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Text(
+                            isRejected ? 'Update profile' : 'View profile',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: fg,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -1220,6 +1224,7 @@ class _OpenJobRequestCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
+                flex: 6,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1232,26 +1237,31 @@ class _OpenJobRequestCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      '${SevaCurrency.formatLkr(job.minBudget)} – ${SevaCurrency.formatLkr(job.maxBudget)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.monoTextStyle(
-                        color: c.textPrimary,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w600,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${SevaCurrency.formatLkr(job.minBudget)} – ${SevaCurrency.formatLkr(job.maxBudget)}',
+                        maxLines: 1,
+                        style: AppTheme.monoTextStyle(
+                          color: c.textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 10),
-              SevaButton(
-                label: 'View & quote',
-                fullWidth: false,
-                height: 38,
-                onPressed: () =>
-                    context.push('/worker/job-details', extra: job),
+              Expanded(
+                flex: 5,
+                child: SevaButton(
+                  label: 'View & quote',
+                  height: 38,
+                  onPressed: () =>
+                      context.push('/worker/job-details', extra: job),
+                ),
               ),
             ],
           ),

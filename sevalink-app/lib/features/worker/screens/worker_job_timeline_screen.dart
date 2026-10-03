@@ -7,6 +7,10 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../core/themes/app_theme.dart';
+import '../../../core/themes/seva_motion.dart';
+import '../../../core/utils/distance_helper.dart';
+import '../../../core/utils/location_helper.dart';
+import '../../../core/utils/seva_currency.dart';
 import '../../../providers/auth_provider.dart';
 import '../../../providers/worker_feed_provider.dart';
 import '../../../providers/worker_jobs_list_provider.dart';
@@ -24,6 +28,7 @@ class WorkerJobTimelineScreen extends ConsumerStatefulWidget {
 class _WorkerJobTimelineScreenState
     extends ConsumerState<WorkerJobTimelineScreen> {
   bool _isLoading = true;
+  bool _isMutating = false;
   String? _error;
   Map<String, dynamic>? _jobDetails;
   List<dynamic> _timeline = [];
@@ -34,8 +39,11 @@ class _WorkerJobTimelineScreenState
   bool _isEnRoute = false;
   List<LatLng> _routePoints = [];
   bool _isFetchingRoute = false;
+  bool _mapExpanded = false;
 
   Timer? _pollingTimer;
+  Timer? _workTicker;
+  DateTime _now = DateTime.now();
   int? _workerId;
 
   @override
@@ -48,6 +56,7 @@ class _WorkerJobTimelineScreenState
   @override
   void dispose() {
     _stopPolling();
+    _stopWorkTicker();
     _stopLocationTracking();
     _mapController?.dispose();
     _mapController = null;
@@ -66,6 +75,25 @@ class _WorkerJobTimelineScreenState
     _pollingTimer = null;
   }
 
+  void _syncWorkTicker() {
+    final active =
+        _isStepCompleted('JOB_STARTED') && !_isStepCompleted('JOB_DONE');
+    if (active && _workTicker == null) {
+      _workTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) {
+          setState(() => _now = DateTime.now());
+        }
+      });
+    } else if (!active && _workTicker != null) {
+      _stopWorkTicker();
+    }
+  }
+
+  void _stopWorkTicker() {
+    _workTicker?.cancel();
+    _workTicker = null;
+  }
+
   Future<void> _fetchData({bool background = false}) async {
     if (!mounted) return;
     if (!background && _jobDetails == null) {
@@ -77,18 +105,21 @@ class _WorkerJobTimelineScreenState
       if (_workerId == null) {
         try {
           final profileRes = await dio.get('/workers/me');
-          _workerId = profileRes.data['id'];
+          if (profileRes.data is Map) {
+            _workerId = (profileRes.data['id'] as num?)?.toInt();
+          }
         } catch (e) {
           debugPrint('Failed to fetch workerId from /workers/me: $e');
         }
       }
 
       final jobResponse = await dio.get('/jobs/detail/${widget.jobId}');
-      final newJobDetails = jobResponse.data;
+      final newJobDetails = jobResponse.data as Map<String, dynamic>?;
 
       final timelineResponse =
           await dio.get('/jobs/detail/${widget.jobId}/timeline');
-      final newTimeline = timelineResponse.data;
+      final newTimeline =
+          timelineResponse.data is List ? timelineResponse.data as List : [];
 
       if (!mounted) return;
 
@@ -105,6 +136,7 @@ class _WorkerJobTimelineScreenState
         _error = null;
         _isEnRoute = enRoute;
       });
+      _syncWorkTicker();
 
       if (enRoute) {
         if (_positionSubscription == null) {
@@ -134,16 +166,16 @@ class _WorkerJobTimelineScreenState
   Future<void> _startLocationTracking() async {
     _positionSubscription?.cancel();
 
-    LocationPermission permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        return;
-      }
-    }
-
     try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+        if (permission == LocationPermission.denied ||
+            permission == LocationPermission.deniedForever) {
+          return;
+        }
+      }
+
       final pos = await Geolocator.getCurrentPosition(
         locationSettings:
             const LocationSettings(accuracy: LocationAccuracy.high),
@@ -224,11 +256,15 @@ class _WorkerJobTimelineScreenState
   Future<void> _makeCall(String phoneNumber) async {
     final Uri launchUri = Uri(scheme: 'tel', path: phoneNumber);
     try {
-      if (await canLaunchUrl(launchUri)) {
-        await launchUrl(launchUri);
-      }
+      await launchUrl(launchUri, mode: LaunchMode.externalApplication);
     } catch (e) {
-      debugPrint('Failed to launch dialer: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not open dialer for $phoneNumber'),
+          backgroundColor: context.sevaColors.danger,
+        ),
+      );
     }
   }
 
@@ -270,15 +306,15 @@ class _WorkerJobTimelineScreenState
   }
 
   Future<void> _updateTimelineStatus(String status, String note) async {
-    if (!mounted) return;
-    setState(() => _isLoading = true);
+    if (!mounted || _isMutating) return;
+    setState(() => _isMutating = true);
     try {
       final dio = ref.read(dioClientProvider).dio;
       await dio.put(
         '/jobs/detail/${widget.jobId}/timeline',
         queryParameters: {'status': status, 'note': note},
       );
-      await _fetchData();
+      await _fetchData(background: true);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -287,7 +323,8 @@ class _WorkerJobTimelineScreenState
           backgroundColor: context.sevaColors.danger,
         ),
       );
-      setState(() => _isLoading = false);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
     }
   }
 
@@ -308,6 +345,7 @@ class _WorkerJobTimelineScreenState
             onPressed: () => Navigator.pop(ctx, true),
             style: ElevatedButton.styleFrom(
               backgroundColor: context.sevaColors.danger,
+              minimumSize: const Size(88, 40),
             ),
             child: const Text(
               'Yes, cancel',
@@ -320,15 +358,15 @@ class _WorkerJobTimelineScreenState
 
     if (confirm != true || !mounted) return;
 
-    setState(() => _isLoading = true);
+    setState(() => _isMutating = true);
     try {
       final dio = ref.read(dioClientProvider).dio;
       await dio.put('/jobs/${widget.jobId}/cancel');
-      await _fetchData();
+      await _fetchData(background: true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Job cancelled successfully'),
+          content: const Text('Job cancelled'),
           backgroundColor: context.sevaColors.danger,
         ),
       );
@@ -340,21 +378,22 @@ class _WorkerJobTimelineScreenState
           backgroundColor: context.sevaColors.danger,
         ),
       );
-      setState(() => _isLoading = false);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
     }
   }
 
   Future<void> _confirmPayment() async {
-    if (!mounted) return;
-    setState(() => _isLoading = true);
+    if (!mounted || _isMutating) return;
+    setState(() => _isMutating = true);
     try {
       final dio = ref.read(dioClientProvider).dio;
       await dio.post('/jobs/${widget.jobId}/confirm-payment');
-      await _fetchData();
+      await _fetchData(background: true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Payment confirmed'),
+          content: const Text('Payment receipt confirmed'),
           backgroundColor: context.sevaColors.positive,
         ),
       );
@@ -366,7 +405,8 @@ class _WorkerJobTimelineScreenState
           backgroundColor: context.sevaColors.danger,
         ),
       );
-      setState(() => _isLoading = false);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
     }
   }
 
@@ -383,7 +423,7 @@ class _WorkerJobTimelineScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Describe the issue in detail. The admin panel will review it.',
+                  'Describe the issue in detail. Our support team will review it.',
                   style: TextStyle(
                     fontSize: 13,
                     color: context.sevaColors.textSecondary,
@@ -434,18 +474,18 @@ class _WorkerJobTimelineScreenState
 
   Future<void> _submitComplaint(String description) async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
+    setState(() => _isMutating = true);
     try {
       final dio = ref.read(dioClientProvider).dio;
       await dio.post(
         '/jobs/${widget.jobId}/complaint',
         data: {'description': description},
       );
-      await _fetchData();
+      await _fetchData(background: true);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const Text('Complaint filed successfully.'),
+          content: const Text('Complaint filed'),
           backgroundColor: context.sevaColors.warning,
         ),
       );
@@ -457,31 +497,56 @@ class _WorkerJobTimelineScreenState
           backgroundColor: context.sevaColors.danger,
         ),
       );
-      setState(() => _isLoading = false);
+    } finally {
+      if (mounted) setState(() => _isMutating = false);
     }
   }
 
-  Future<void> _launchExternalMapNavigation() async {
-    if (_jobDetails?['latitude'] == null || _jobDetails?['longitude'] == null) {
+  Future<void> _launchDirections() async {
+    final hasCoords =
+        _jobDetails?['latitude'] != null && _jobDetails?['longitude'] != null;
+    final locationName = (_jobDetails?['locationName'] ?? '').toString().trim();
+
+    if (!hasCoords && locationName.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No location available for directions')),
+      );
       return;
     }
-    final double destLat = (_jobDetails!['latitude'] as num).toDouble();
-    final double destLng = (_jobDetails!['longitude'] as num).toDouble();
 
-    final Uri uri = Uri.parse('google.navigation:q=$destLat,$destLng');
-    try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri);
-      } else {
+    if (hasCoords) {
+      final double destLat = (_jobDetails!['latitude'] as num).toDouble();
+      final double destLng = (_jobDetails!['longitude'] as num).toDouble();
+      final Uri navUri = Uri.parse('google.navigation:q=$destLat,$destLng');
+      try {
+        if (await canLaunchUrl(navUri)) {
+          await launchUrl(navUri, mode: LaunchMode.externalApplication);
+          return;
+        }
         final webUri = Uri.parse(
-          'https://www.google.com/maps/search/?api=1&query=$destLat,$destLng',
+          'https://www.google.com/maps/dir/?api=1&destination=$destLat,$destLng',
         );
         await launchUrl(webUri, mode: LaunchMode.externalApplication);
+        return;
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open Maps: $e')),
+        );
+        return;
       }
+    }
+
+    final fallbackUri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=${Uri.encodeComponent(locationName)}',
+    );
+    try {
+      await launchUrl(fallbackUri, mode: LaunchMode.externalApplication);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open map navigation: $e')),
+        SnackBar(content: Text('Could not open Maps: $e')),
       );
     }
   }
@@ -490,16 +555,29 @@ class _WorkerJobTimelineScreenState
     return _timeline.any((t) => t['status'] == status);
   }
 
-  String _getStepTime(String status) {
+  DateTime? _getStepDateTime(String status) {
     final entry =
         _timeline.firstWhere((t) => t['status'] == status, orElse: () => null);
-    if (entry == null || entry['updatedAt'] == null) return '';
+    if (entry == null || entry['updatedAt'] == null) return null;
     try {
-      final dt = DateTime.parse(entry['updatedAt']);
-      return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+      return DateTime.parse(entry['updatedAt'].toString());
     } catch (_) {
-      return '';
+      return null;
     }
+  }
+
+  String _getStepTime(String status) {
+    final dt = _getStepDateTime(status);
+    if (dt == null) return '';
+    return '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+  }
+
+  String _formatElapsed(Duration d) {
+    final safe = d.isNegative ? Duration.zero : d;
+    final hours = safe.inHours.toString().padLeft(2, '0');
+    final minutes = (safe.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds = (safe.inSeconds % 60).toString().padLeft(2, '0');
+    return '$hours:$minutes:$seconds';
   }
 
   @override
@@ -510,7 +588,16 @@ class _WorkerJobTimelineScreenState
       return Scaffold(
         backgroundColor: c.bodyBg,
         appBar: const SevaAppBar(title: 'Job timeline', showBack: true),
-        body: Center(child: CircularProgressIndicator(color: c.accent)),
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            children: const [
+              SevaSkeleton(height: 112, radius: AppTheme.radiusCard),
+              SizedBox(height: 14),
+              SevaSkeleton(height: 220, radius: AppTheme.radiusCard),
+            ],
+          ),
+        ),
       );
     }
 
@@ -528,21 +615,28 @@ class _WorkerJobTimelineScreenState
       );
     }
 
-    final jobTitle = _jobDetails?['title'] ?? 'Job navigation';
-    final jobStatus = _jobDetails?['status'] ?? 'ASSIGNED';
-    final clientConfirmed = _jobDetails?['clientPaymentConfirmed'] ?? false;
-    final workerConfirmed = _jobDetails?['workerPaymentConfirmed'] ?? false;
+    final jobTitle = (_jobDetails?['title'] ?? 'Job timeline').toString();
+    final jobStatus = (_jobDetails?['status'] ?? 'ASSIGNED').toString();
+    final clientConfirmed = _jobDetails?['clientPaymentConfirmed'] == true;
+    final workerConfirmed = _jobDetails?['workerPaymentConfirmed'] == true;
 
     final isAssigned = _isStepCompleted('QUOTE_ACCEPTED') &&
         !_isStepCompleted('WORKER_EN_ROUTE');
     final hasArrived = _isStepCompleted('WORKER_ARRIVED');
     final isStarted = _isStepCompleted('JOB_STARTED');
     final isDone = _isStepCompleted('JOB_DONE');
+    final isCancelled = jobStatus == 'CANCELLED';
+
+    final hasJobCoords = _jobDetails?['latitude'] != null &&
+        _jobDetails?['longitude'] != null;
+    final hasLocationText =
+        (_jobDetails?['locationName'] ?? '').toString().trim().isNotEmpty;
 
     return Scaffold(
       backgroundColor: c.bodyBg,
       appBar: SevaAppBar(
         title: jobTitle,
+        subtitle: (_jobDetails?['client'] as Map?)?['fullName']?.toString(),
         showBack: true,
         onBack: () {
           ref.read(workerJobsListProvider.notifier).loadJobs();
@@ -558,26 +652,38 @@ class _WorkerJobTimelineScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_isEnRoute &&
-                _workerLatLng != null &&
-                _jobDetails?['latitude'] != null &&
-                _jobDetails?['longitude'] != null) ...[
-              _buildLiveMapSection(c),
+            if (_isEnRoute && _workerLatLng != null && hasJobCoords) ...[
+              _buildEnRouteMapSection(c),
               const SizedBox(height: 12),
+            ] else if (hasArrived && !isCancelled) ...[
+              _buildArrivedMapStrip(c, hasJobCoords: hasJobCoords),
+              const SizedBox(height: 14),
+            ],
+            if (hasArrived && !isDone && !isCancelled) ...[
+              _buildOnsiteWorkCard(c, isStarted: isStarted),
+              const SizedBox(height: 14),
+            ],
+            if (!isCancelled &&
+                jobStatus != 'COMPLETED' &&
+                (hasJobCoords || hasLocationText)) ...[
               SevaButton(
-                label: 'Navigate in Google Maps app',
+                label: 'Directions',
                 icon: LucideIcons.navigation,
-                onPressed: _launchExternalMapNavigation,
+                variant: _isEnRoute
+                    ? SevaButtonVariant.primary
+                    : SevaButtonVariant.secondary,
+                height: 44,
+                onPressed: _launchDirections,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
             ],
             _buildJobSummaryCard(c),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             _buildStepperCard(c),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             if (isDone) ...[
               _buildPaymentStatusCard(c, clientConfirmed, workerConfirmed),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
             ],
             _buildActions(
               c,
@@ -594,176 +700,381 @@ class _WorkerJobTimelineScreenState
     );
   }
 
-  Widget _buildLiveMapSection(SevaLinkColors c) {
+  Widget _buildEnRouteMapSection(SevaLinkColors c) {
     final jobLatLng = LatLng(
       (_jobDetails!['latitude'] as num).toDouble(),
       (_jobDetails!['longitude'] as num).toDouble(),
     );
     final workerLatLng = _workerLatLng!;
+    final distLabel = DistanceHelper.formatDistanceKm(
+      jobLatLng.latitude,
+      jobLatLng.longitude,
+      workerLatLng.latitude,
+      workerLatLng.longitude,
+    );
 
     return Container(
-      height: 240,
+      height: 220,
       decoration: BoxDecoration(
         color: c.cardBg,
         borderRadius: BorderRadius.circular(AppTheme.radiusCard),
         border: Border.all(color: c.border),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: GoogleMap(
-        initialCameraPosition: CameraPosition(target: workerLatLng, zoom: 13),
-        onMapCreated: (ctrl) {
-          if (!mounted) {
-            ctrl.dispose();
-            return;
-          }
-          _mapController = ctrl;
-          final bounds = LatLngBounds(
-            southwest: LatLng(
-              jobLatLng.latitude < workerLatLng.latitude
-                  ? jobLatLng.latitude
-                  : workerLatLng.latitude,
-              jobLatLng.longitude < workerLatLng.longitude
-                  ? jobLatLng.longitude
-                  : workerLatLng.longitude,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        child: Stack(
+          children: [
+            GoogleMap(
+              initialCameraPosition:
+                  CameraPosition(target: workerLatLng, zoom: 13),
+              myLocationButtonEnabled: false,
+              zoomControlsEnabled: false,
+              mapToolbarEnabled: false,
+              onMapCreated: (ctrl) {
+                if (!mounted) {
+                  ctrl.dispose();
+                  return;
+                }
+                _mapController = ctrl;
+                final bounds = LatLngBounds(
+                  southwest: LatLng(
+                    jobLatLng.latitude < workerLatLng.latitude
+                        ? jobLatLng.latitude
+                        : workerLatLng.latitude,
+                    jobLatLng.longitude < workerLatLng.longitude
+                        ? jobLatLng.longitude
+                        : workerLatLng.longitude,
+                  ),
+                  northeast: LatLng(
+                    jobLatLng.latitude > workerLatLng.latitude
+                        ? jobLatLng.latitude
+                        : workerLatLng.latitude,
+                    jobLatLng.longitude > workerLatLng.longitude
+                        ? jobLatLng.longitude
+                        : workerLatLng.longitude,
+                  ),
+                );
+                _mapController
+                    ?.animateCamera(CameraUpdate.newLatLngBounds(bounds, 50));
+              },
+              markers: {
+                Marker(
+                  markerId: const MarkerId('job'),
+                  position: jobLatLng,
+                  infoWindow: const InfoWindow(title: 'Job location'),
+                  icon: BitmapDescriptor.defaultMarkerWithHue(
+                    BitmapDescriptor.hueOrange,
+                  ),
+                ),
+                Marker(
+                  markerId: const MarkerId('worker'),
+                  position: workerLatLng,
+                  infoWindow: const InfoWindow(title: 'My live location'),
+                  icon: BitmapDescriptor.defaultMarkerWithHue(
+                    BitmapDescriptor.hueAzure,
+                  ),
+                ),
+              },
+              polylines: {
+                Polyline(
+                  polylineId: const PolylineId('route'),
+                  points: _routePoints.isNotEmpty
+                      ? _routePoints
+                      : [jobLatLng, workerLatLng],
+                  color: AppTheme.primaryColor,
+                  width: 4,
+                ),
+              },
             ),
-            northeast: LatLng(
-              jobLatLng.latitude > workerLatLng.latitude
-                  ? jobLatLng.latitude
-                  : workerLatLng.latitude,
-              jobLatLng.longitude > workerLatLng.longitude
-                  ? jobLatLng.longitude
-                  : workerLatLng.longitude,
+            Positioned(
+              top: 10,
+              left: 10,
+              right: 10,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: c.cardBg.withValues(alpha: 0.94),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.navigation, size: 13, color: c.accent),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          distLabel != null
+                              ? 'En route · $distLabel away'
+                              : 'En route to job',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: c.textPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          );
-          _mapController?.animateCamera(CameraUpdate.newLatLngBounds(bounds, 50));
-        },
-        markers: {
-          Marker(
-            markerId: const MarkerId('job'),
-            position: jobLatLng,
-            infoWindow: const InfoWindow(title: 'Job location'),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              BitmapDescriptor.hueOrange,
-            ),
-          ),
-          Marker(
-            markerId: const MarkerId('worker'),
-            position: workerLatLng,
-            infoWindow: const InfoWindow(title: 'My live location'),
-            icon: BitmapDescriptor.defaultMarkerWithHue(
-              BitmapDescriptor.hueAzure,
-            ),
-          ),
-        },
-        polylines: {
-          Polyline(
-            polylineId: const PolylineId('route'),
-            points: _routePoints.isNotEmpty
-                ? _routePoints
-                : [jobLatLng, workerLatLng],
-            color: AppTheme.primaryColor,
-            width: 4,
-          ),
-        },
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildJobSummaryCard(SevaLinkColors c) {
-    final client = _jobDetails?['client'] ?? {};
-    final clientName = client['fullName'] ?? 'Client';
-    final clientPhone = client['phoneNumber'] ?? '';
-    final locationName = _jobDetails?['locationName'] ?? '';
+  Widget _buildArrivedMapStrip(
+    SevaLinkColors c, {
+    required bool hasJobCoords,
+  }) {
+    final double targetHeight = _mapExpanded ? 220 : 96;
+    final rawLocation = (_jobDetails?['locationName'] ?? '').toString();
+    final shortArea = getApproximateLocation(rawLocation);
+    final locationLabel = shortArea.isNotEmpty
+        ? shortArea
+        : (rawLocation.isNotEmpty ? rawLocation : 'Pinned service location');
+
+    final LatLng jobLatLng = hasJobCoords
+        ? LatLng(
+            (_jobDetails!['latitude'] as num).toDouble(),
+            (_jobDetails!['longitude'] as num).toDouble(),
+          )
+        : const LatLng(6.9271, 79.8612);
+
+    return AnimatedContainer(
+      duration: SevaMotion.enter,
+      curve: SevaMotion.easeOut,
+      height: targetHeight,
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        border: Border.all(color: c.border),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasJobCoords)
+              GoogleMap(
+                initialCameraPosition: CameraPosition(
+                  target: jobLatLng,
+                  zoom: 15,
+                ),
+                liteModeEnabled: !_mapExpanded,
+                myLocationButtonEnabled: false,
+                zoomControlsEnabled: false,
+                mapToolbarEnabled: false,
+                scrollGesturesEnabled: _mapExpanded,
+                zoomGesturesEnabled: _mapExpanded,
+                markers: {
+                  Marker(
+                    markerId: const MarkerId('job_pinned'),
+                    position: jobLatLng,
+                    icon: BitmapDescriptor.defaultMarkerWithHue(
+                      BitmapDescriptor.hueOrange,
+                    ),
+                  ),
+                },
+              )
+            else
+              Container(
+                color: c.cardBg2,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.topLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: c.accentSoft,
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusControl,
+                          ),
+                        ),
+                        child: Icon(
+                          LucideIcons.mapPin,
+                          color: c.accent,
+                          size: 16,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          rawLocation.isNotEmpty
+                              ? rawLocation
+                              : 'Service location pinned',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: c.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 10,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: c.cardBg.withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: c.border),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(LucideIcons.mapPin, size: 13, color: c.accent),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              locationLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: c.textPrimary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (hasJobCoords) ...[
+                    const SizedBox(width: 8),
+                    SevaTapScale(
+                      onTap: () => setState(() => _mapExpanded = !_mapExpanded),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.cardBg.withValues(alpha: 0.96),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: c.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _mapExpanded
+                                  ? LucideIcons.minimize2
+                                  : LucideIcons.maximize2,
+                              size: 13,
+                              color: c.accent,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              _mapExpanded ? 'Collapse' : 'Expand map',
+                              style: TextStyle(
+                                color: c.accent,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOnsiteWorkCard(
+    SevaLinkColors c, {
+    required bool isStarted,
+  }) {
+    final startedAt = _getStepDateTime('JOB_STARTED');
+    final elapsed = startedAt != null ? _now.difference(startedAt) : Duration.zero;
 
     return SevaCard(
-      padding: const EdgeInsets.all(16),
+      color: c.cardBg,
+      padding: const EdgeInsets.all(14),
       child: Row(
         children: [
+          const SevaIllustration.onsiteWork(
+            width: 74,
+            height: 74,
+          ),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Job information',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 15,
-                    color: c.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Icon(LucideIcons.user, color: c.accent, size: 16),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        clientName,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w500,
-                          fontSize: 14,
-                          color: c.textPrimary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+                SevaStatusBadge(
+                  label: isStarted ? 'Work in progress' : 'On site',
+                  tone: isStarted
+                      ? SevaStatusTone.positive
+                      : SevaStatusTone.warning,
+                  icon: isStarted ? LucideIcons.wrench : LucideIcons.mapPin,
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Icon(LucideIcons.mapPin, color: c.accent, size: 16),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        locationName,
-                        style: TextStyle(color: c.textSecondary, fontSize: 13),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
+                Text(
+                  isStarted
+                      ? _formatElapsed(elapsed)
+                      : 'Arrived at site',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: isStarted
+                      ? AppTheme.monoTextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                        )
+                      : TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: c.textPrimary,
+                        ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  isStarted
+                      ? 'Active on-site timer'
+                      : 'Tap Start job when you begin work',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: c.textSecondary,
+                  ),
                 ),
               ],
-            ),
-          ),
-          if (clientPhone.isNotEmpty) ...[
-            const SizedBox(width: 10),
-            Container(
-              decoration: BoxDecoration(
-                color: c.cardBg2,
-                shape: BoxShape.circle,
-                border: Border.all(color: c.border),
-              ),
-              child: IconButton(
-                icon: Icon(LucideIcons.phone, color: c.textPrimary, size: 18),
-                onPressed: () => _makeCall(clientPhone),
-              ),
-            ),
-          ],
-          const SizedBox(width: 8),
-          Container(
-            decoration: BoxDecoration(
-              color: c.accentSoft,
-              shape: BoxShape.circle,
-              border: Border.all(color: c.accent.withValues(alpha: 0.25)),
-            ),
-            child: IconButton(
-              icon: Icon(LucideIcons.messageSquare, color: c.accent, size: 18),
-              onPressed: () {
-                final clientId = client['id'] ?? 0;
-                if (clientId != 0) {
-                  context.push(
-                    '/worker/chat/$clientId',
-                    extra: {
-                      'name': clientName,
-                      'jobTitle': _jobDetails?['title'],
-                      'jobBudget': _jobDetails?['budgetMin'] != null
-                          ? 'Rs. ${_jobDetails!['budgetMin']} - ${_jobDetails!['budgetMax']}'
-                          : null,
-                    },
-                  );
-                }
-              },
             ),
           ),
         ],
@@ -771,30 +1082,177 @@ class _WorkerJobTimelineScreenState
     );
   }
 
+  Widget _buildJobSummaryCard(SevaLinkColors c) {
+    final client = _jobDetails?['client'] as Map? ?? {};
+    final clientName = (client['fullName'] ?? 'Client').toString();
+    final clientPhone = (client['phoneNumber'] ?? '').toString();
+    final locationName = (_jobDetails?['locationName'] ?? '').toString();
+    final budgetMin = (_jobDetails?['budgetMin'] as num?)?.toDouble();
+    final budgetMax = (_jobDetails?['budgetMax'] as num?)?.toDouble();
+
+    return SevaCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SevaAvatar(name: clientName, radius: 22, verified: true),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      clientName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        color: c.textPrimary,
+                      ),
+                    ),
+                    if (locationName.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        locationName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: c.textSecondary,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (clientPhone.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                SevaTapScale(
+                  onTap: () => _makeCall(clientPhone),
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: c.cardBg2,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Icon(
+                      LucideIcons.phone,
+                      color: c.textPrimary,
+                      size: 17,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 8),
+              SevaTapScale(
+                onTap: () {
+                  final clientId = (client['id'] as num?)?.toInt() ?? 0;
+                  if (clientId != 0) {
+                    context.push(
+                      '/worker/chat/$clientId',
+                      extra: {
+                        'name': clientName,
+                        'jobTitle': _jobDetails?['title'],
+                        'jobBudget': budgetMin != null && budgetMax != null
+                            ? '${SevaCurrency.formatLkr(budgetMin)} – ${SevaCurrency.formatLkr(budgetMax)}'
+                            : null,
+                      },
+                    );
+                  }
+                },
+                child: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: c.accentSoft,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: c.accent.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Icon(
+                    LucideIcons.messageSquare,
+                    color: c.accent,
+                    size: 17,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (budgetMin != null && budgetMax != null) ...[
+            const SizedBox(height: 10),
+            Divider(height: 1, color: c.divider),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Icon(LucideIcons.wallet, size: 14, color: c.textMuted),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Budget: ${SevaCurrency.formatLkr(budgetMin)} – ${SevaCurrency.formatLkr(budgetMax)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.monoTextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: c.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildStepperCard(SevaLinkColors c) {
     final steps = [
-      {'status': 'JOB_POSTED', 'label': 'Job posted', 'desc': 'Job successfully posted'},
-      {'status': 'QUOTE_RECEIVED', 'label': 'Quotes received', 'desc': 'Received worker bids'},
-      {'status': 'QUOTE_ACCEPTED', 'label': 'Worker assigned', 'desc': 'Worker assigned and details shared'},
-      {'status': 'WORKER_EN_ROUTE', 'label': 'Worker en route', 'desc': 'Worker on the way'},
-      {'status': 'WORKER_ARRIVED', 'label': 'Worker arrived', 'desc': 'Worker arrived at location'},
-      {'status': 'JOB_STARTED', 'label': 'Job started', 'desc': 'Work is in progress'},
-      {'status': 'JOB_DONE', 'label': 'Job done', 'desc': 'Job marked done by worker'},
-      {'status': 'PAYMENT_DONE', 'label': 'Completed', 'desc': 'Payment confirmed and completed'},
+      {'status': 'JOB_POSTED', 'label': 'Job posted', 'desc': 'Job posted by client'},
+      {'status': 'QUOTE_RECEIVED', 'label': 'Quotes received', 'desc': 'Specialist bids submitted'},
+      {'status': 'QUOTE_ACCEPTED', 'label': 'Worker assigned', 'desc': 'Quote accepted and assigned'},
+      {'status': 'WORKER_EN_ROUTE', 'label': 'Worker en route', 'desc': 'Travelling to site'},
+      {'status': 'WORKER_ARRIVED', 'label': 'Worker arrived', 'desc': 'Arrived at service location'},
+      {'status': 'JOB_STARTED', 'label': 'Job started', 'desc': 'On-site work in progress'},
+      {'status': 'JOB_DONE', 'label': 'Job done', 'desc': 'Marked finished by specialist'},
+      {'status': 'PAYMENT_DONE', 'label': 'Completed', 'desc': 'Dual payment confirmed'},
     ];
+
+    final completedSteps =
+        steps.where((s) => _isStepCompleted(s['status']!)).length;
 
     return SevaCard(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Status progress',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 15,
-              color: c.textPrimary,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Job milestones',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    color: c.textPrimary,
+                  ),
+                ),
+              ),
+              Text(
+                '$completedSteps/8',
+                style: AppTheme.monoTextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: c.textMuted,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           ListView.builder(
@@ -817,57 +1275,72 @@ class _WorkerJobTimelineScreenState
                         height: 20,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: isCompleted ? c.positive : c.cardBg2,
-                          border: Border.all(
-                            color: isCompleted ? c.positive : c.border,
-                          ),
+                          color: isCompleted ? c.positive : c.border,
                         ),
                         child: isCompleted
-                            ? const Icon(Icons.check,
-                                size: 12, color: Colors.white)
+                            ? const Icon(
+                                LucideIcons.check,
+                                size: 12,
+                                color: Colors.white,
+                              )
                             : null,
                       ),
                       if (!isLast)
                         Container(
                           width: 2,
-                          height: 38,
+                          height: 36,
                           color: isCompleted ? c.positive : c.border,
                         ),
                     ],
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          step['label']!,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                            color: isCompleted ? c.textPrimary : c.textMuted,
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  step['label']!,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 14,
+                                    color: isCompleted
+                                        ? c.textPrimary
+                                        : c.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  step['desc']!,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isCompleted
+                                        ? c.textSecondary
+                                        : c.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          step['desc']!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isCompleted ? c.textSecondary : c.textMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (time.isNotEmpty)
-                    Text(
-                      time,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: c.textMuted,
-                        fontFeatures: AppTheme.tabularFigures,
+                          if (time.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Text(
+                              time,
+                              style: AppTheme.monoTextStyle(
+                                fontSize: 12,
+                                color: c.textMuted,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
+                  ),
                 ],
               );
             },
@@ -882,18 +1355,33 @@ class _WorkerJobTimelineScreenState
     bool clientConfirmed,
     bool workerConfirmed,
   ) {
+    final bothConfirmed = clientConfirmed && workerConfirmed;
     return SevaCard(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Payment confirmation',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 15,
-              color: c.textPrimary,
-            ),
+          Row(
+            children: [
+              Icon(
+                LucideIcons.shieldCheck,
+                size: 18,
+                color: bothConfirmed ? c.positive : c.accent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Dual-confirmed payment protection',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                    color: c.textPrimary,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           Row(
@@ -905,7 +1393,7 @@ class _WorkerJobTimelineScreenState
                   clientConfirmed,
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
                 child: _buildConfirmationStatusRow(
                   c,
@@ -925,27 +1413,37 @@ class _WorkerJobTimelineScreenState
     String label,
     bool confirmed,
   ) {
-    return Row(
-      children: [
-        Icon(
-          confirmed ? LucideIcons.checkCircle2 : LucideIcons.circle,
-          color: confirmed ? c.positive : c.textMuted,
-          size: 18,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: confirmed ? c.positiveBg : c.cardBg2,
+        borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+        border: Border.all(
+          color: confirmed ? c.positive.withValues(alpha: 0.3) : c.border,
         ),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: c.textPrimary,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            confirmed ? LucideIcons.checkCircle2 : LucideIcons.circle,
+            color: confirmed ? c.positive : c.textMuted,
+            size: 16,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: confirmed ? c.positive : c.textSecondary,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -968,124 +1466,89 @@ class _WorkerJobTimelineScreenState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (isAssigned)
-          SevaButton(
-            label: 'Start journey (en route)',
-            icon: LucideIcons.navigation,
-            onPressed: () => _updateTimelineStatus(
-              'WORKER_EN_ROUTE',
-              'Worker started journey',
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: SevaButton(
+              label: 'Start journey (en route)',
+              icon: LucideIcons.navigation,
+              loading: _isMutating,
+              onPressed: () => _updateTimelineStatus(
+                'WORKER_EN_ROUTE',
+                'Worker started journey',
+              ),
             ),
           ),
         if (_isEnRoute)
-          SevaButton(
-            label: 'I have arrived (manual fallback)',
-            icon: LucideIcons.mapPin,
-            onPressed: () {
-              _stopLocationTracking();
-              _updateTimelineStatus(
-                'WORKER_ARRIVED',
-                'Worker arrived at location (Manual Arrive)',
-              );
-            },
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: SevaHoldButton(
+              label: 'Hold to confirm arrival',
+              holdingLabel: 'Keep holding to confirm...',
+              icon: LucideIcons.mapPin,
+              loading: _isMutating,
+              onConfirmed: () {
+                _stopLocationTracking();
+                _updateTimelineStatus(
+                  'WORKER_ARRIVED',
+                  'Worker arrived at location (Manual Arrive)',
+                );
+              },
+            ),
           ),
         if (hasArrived && !isStarted)
-          SevaButton(
-            label: 'Start job',
-            icon: LucideIcons.play,
-            onPressed: () => _updateTimelineStatus(
-              'JOB_STARTED',
-              'Worker started the job',
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: SevaButton(
+              label: 'Start job',
+              icon: LucideIcons.play,
+              loading: _isMutating,
+              onPressed: () => _updateTimelineStatus(
+                'JOB_STARTED',
+                'Worker started the job',
+              ),
             ),
           ),
         if (isStarted && !isDone)
-          ElevatedButton.icon(
-            onPressed: () => _updateTimelineStatus(
-              'JOB_DONE',
-              'Worker finished the job',
-            ),
-            icon: const Icon(LucideIcons.check, color: Colors.white, size: 18),
-            label: const Text(
-              'Finish job',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: c.positive,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: SevaHoldButton(
+              label: 'Hold to finish job',
+              holdingLabel: 'Keep holding to complete...',
+              icon: LucideIcons.checkCircle2,
+              fillColor: c.positive,
+              loading: _isMutating,
+              onConfirmed: () => _updateTimelineStatus(
+                'JOB_DONE',
+                'Worker finished the job',
               ),
             ),
           ),
-        if (isDone && _jobDetails!['workerPaymentConfirmed'] != true)
-          ElevatedButton.icon(
-            onPressed: _confirmPayment,
-            icon: const Icon(LucideIcons.check, color: Colors.white, size: 18),
-            label: const Text(
-              'Confirm payment received',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: c.positive,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-              ),
+        if (isDone && _jobDetails?['workerPaymentConfirmed'] != true)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: SevaHoldButton(
+              label: 'Hold to confirm payment received',
+              holdingLabel: 'Keep holding to confirm...',
+              icon: LucideIcons.shieldCheck,
+              fillColor: c.positive,
+              loading: _isMutating,
+              onConfirmed: _confirmPayment,
             ),
           ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            if (!hasArrived)
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _cancelJob,
-                  icon: Icon(LucideIcons.xCircle, color: c.danger, size: 18),
-                  label: Text(
-                    'Cancel job',
-                    style: TextStyle(
-                      color: c.danger,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: c.danger, width: 1),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                    ),
-                  ),
-                ),
-              ),
-            if (hasArrived)
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _showComplaintDialog,
-                  icon: Icon(LucideIcons.alertTriangle,
-                      color: c.warning, size: 18),
-                  label: Text(
-                    'File complaint',
-                    style: TextStyle(
-                      color: c.warning,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: c.warning, width: 1),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppTheme.radiusControl),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        if (!hasArrived)
+          SevaButton(
+            label: 'Cancel job',
+            icon: LucideIcons.x,
+            variant: SevaButtonVariant.danger,
+            onPressed: _isMutating ? null : _cancelJob,
+          ),
+        if (hasArrived)
+          SevaButton(
+            label: 'File complaint',
+            icon: LucideIcons.alertTriangle,
+            variant: SevaButtonVariant.secondary,
+            onPressed: _isMutating ? null : _showComplaintDialog,
+          ),
       ],
     );
   }

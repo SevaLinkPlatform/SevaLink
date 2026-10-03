@@ -430,11 +430,11 @@ class _DocketCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 38,
+                  height: 38,
                   padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
                     color: c.surface2,
@@ -443,40 +443,36 @@ class _DocketCard extends StatelessWidget {
                   ),
                   child: SvgPicture.asset(trade.svgAsset),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        job.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: c.textPrimary,
-                          height: 1.25,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        job.category != null && job.category!.trim().isNotEmpty
-                            ? job.category!
-                            : trade.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: c.textMuted,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    job.category != null && job.category!.trim().isNotEmpty
+                        ? job.category!
+                        : trade.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: c.textMuted,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 SevaStatusBadge.fromStatus(_statusKey),
               ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              job.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: c.textPrimary,
+                height: 1.25,
+              ),
             ),
             const SizedBox(height: 12),
             Divider(height: 1, color: c.divider),

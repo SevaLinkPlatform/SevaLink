@@ -269,7 +269,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         size: 20,
                         color: Color(0xFFFAF8F5),
                       ),
-                      onPressed: () => context.pop(),
+                      onPressed: () {
+                        ref.invalidate(conversationsProvider);
+                        context.pop();
+                      },
                     ),
                     SevaAvatar(name: widget.otherUserName, radius: 19),
                     const SizedBox(width: 12),

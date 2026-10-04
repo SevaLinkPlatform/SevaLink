@@ -31,7 +31,9 @@ class ChatNotifier extends Notifier<List<ChatMessageModel>> {
     
     // Invalidate conversation list to update unread badge counts on open
     Future.microtask(() {
-      ref.invalidate(conversationsProvider);
+      if (ref.mounted) {
+        ref.invalidate(conversationsProvider);
+      }
     });
     
     // Poll every 5 seconds for new messages to keep chat in sync
@@ -41,8 +43,6 @@ class ChatNotifier extends Notifier<List<ChatMessageModel>> {
     
     ref.onDispose(() {
       _timer?.cancel();
-      // Invalidate conversation list to update unread badge counts on close
-      ref.invalidate(conversationsProvider);
     });
     
     return [];
@@ -52,9 +52,10 @@ class ChatNotifier extends Notifier<List<ChatMessageModel>> {
     try {
       final repository = ref.read(chatRepositoryProvider);
       final messages = await repository.getConversation(otherUserId);
+      if (!ref.mounted) return;
       final lengthChanged = messages.length != state.length;
       state = messages;
-      if (lengthChanged) {
+      if (lengthChanged && ref.mounted) {
         ref.invalidate(conversationsProvider);
       }
     } catch (e) {

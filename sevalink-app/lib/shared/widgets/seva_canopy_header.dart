@@ -79,23 +79,30 @@ class SevaCanopyHeader extends StatelessWidget {
                     if (showBack) ...[
                       Align(
                         alignment: Alignment.centerLeft,
-                        child: SevaTapScale(
-                          onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                          child: Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                              color: _canopySurface,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: _canopyBorder,
-                                width: 1,
+                        child: Semantics(
+                          button: true,
+                          label: 'Back',
+                          child: Tooltip(
+                            message: 'Back',
+                            child: SevaTapScale(
+                              onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                              child: Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: _canopySurface,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: _canopyBorder,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  LucideIcons.arrowLeft,
+                                  size: 18,
+                                  color: _canopyTextPrimary,
+                                ),
                               ),
-                            ),
-                            child: const Icon(
-                              LucideIcons.arrowLeft,
-                              size: 18,
-                              color: _canopyTextPrimary,
                             ),
                           ),
                         ),
@@ -232,7 +239,14 @@ class _LocationSelectorPill extends StatelessWidget {
     );
 
     if (onTap == null) return pill;
-    return SevaTapScale(onTap: onTap, child: pill);
+    return Semantics(
+      button: true,
+      label: 'Change location, currently $label',
+      child: Tooltip(
+        message: 'Change location',
+        child: SevaTapScale(onTap: onTap, child: pill),
+      ),
+    );
   }
 }
 
@@ -249,9 +263,16 @@ class _NotificationBellButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SevaTapScale(
-      onTap: onTap,
-      child: Stack(
+    return Semantics(
+      button: true,
+      label: count > 0
+          ? 'Notifications, $count unread'
+          : 'Notifications',
+      child: Tooltip(
+        message: 'Notifications',
+        child: SevaTapScale(
+          onTap: onTap,
+          child: Stack(
         clipBehavior: Clip.none,
         children: [
           Container(
@@ -300,6 +321,8 @@ class _NotificationBellButton extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    ),
       ),
     );
   }

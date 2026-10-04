@@ -125,12 +125,20 @@ class SevaBottomNavBar extends StatelessWidget {
                 final color = selected ? c.accent : c.textMuted;
 
                 return Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onTap(index);
-                    },
+                  child: Semantics(
+                    button: true,
+                    selected: selected,
+                    label: item.badgeCount > 0
+                        ? '${item.label}, ${item.badgeCount} unread'
+                        : item.label,
+                    child: Tooltip(
+                      message: item.label,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onTap(index);
+                        },
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 4,
@@ -189,6 +197,8 @@ class SevaBottomNavBar extends StatelessWidget {
                           ),
                         ],
                       ),
+                    ),
+                  ),
                     ),
                   ),
                 );

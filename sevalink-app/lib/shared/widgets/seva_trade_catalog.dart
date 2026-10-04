@@ -203,6 +203,11 @@ class SevaTradeTile extends StatelessWidget {
     );
 
     if (onTap == null) return surface;
-    return SevaTapScale(onTap: onTap, child: surface);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      child: SevaTapScale(onTap: onTap, child: surface),
+    );
   }
 }

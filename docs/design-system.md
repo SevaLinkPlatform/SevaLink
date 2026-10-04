@@ -20,17 +20,19 @@ SevaLink shares one visual identity across the **Client app**, **Worker app**, a
 |---|---|---|---|
 | `accent` | `#D94111` | `#E85A2C` | Primary CTA, active selection, key chart series (4.7:1+ contrast with white) |
 | `accent-hover` | `#B8350C` | `#F06A3E` | Pressed / hover state on primary actions |
-| `accent-soft` | `#FFF3EE` | `#2B1812` | Active tab tint, subtle highlight chips |
+| `copper` | `#E86F2C` | `#F28749` | Warm highlight accent for stars, pins, and trade SVGs |
+| `accent-soft` | `#FFF1EB` | `#2C1812` | Active tab tint, subtle highlight chips |
 
 ### Neutral Ramp (Warm Stone / Graphite-Warm)
 
 | Role | Light (Default) | Dark / Admin Sidebar |
 |---|---|---|
-| Deepest / Sidebar | `#F0EEE9` | `#121214` |
-| Page Background | `#F7F6F3` | `#161618` |
-| Card / Surface | `#FFFFFF` | `#1D1D20` |
-| Raised / Input / Hover Row | `#F0EEE9` | `#26262A` |
-| Hairline Border | `#E5E3DD` (`rgba(24,24,27,0.08)`) | `#2C2C31` (`rgba(255,255,255,0.08)`) |
+| Canopy / Deepest | `#1C1917` | `#171514` |
+| Page Background | `#F3EFE8` | `#111113` |
+| Card / Surface | `#FFFFFF` | `#1B1B1F` |
+| Surface 2 / Raised | `#FAF8F4` | `#202025` |
+| Inset Well / Hover | `#EAE4DA` | `#26262C` |
+| Hairline Border | `#DFD8CC` (`rgba(24,24,27,0.08)`) | `#2D2D34` (`rgba(255,255,255,0.08)`) |
 | Text Primary | `#18181B` | `#F4F4F5` |
 | Text Secondary | `#52525B` | `#A1A1AA` |
 | Text Muted / Icons | `#71717A` | `#71717A` |
@@ -47,10 +49,10 @@ SevaLink shares one visual identity across the **Client app**, **Worker app**, a
 ## 3. Typography
 
 - **Web (Admin):** `DM Sans` for interface text; `JetBrains Mono` for tabular figures, IDs, and LKR amounts.
-- **Mobile (Flutter):** System sans-serif (`AppTheme.lightTheme` / `darkTheme`) with `FontFeature.tabularFigures()` on currency, ratings, and stats.
+- **Mobile (Flutter):** Bundled offline `DMSans` (`400, 500, 600`) for interface text and `JetBrainsMono` (`500, 600`) with `FontFeature.tabularFigures()` for `Rs.` currency (`Rs. 4,500`, never `4.5K`), ratings, distances, timers, and `#SV-` docket codes. Always write rate units in full (`per hour` or `per task`, never `/hr`).
 - **Weights:** Strictly `400` (regular), `500` (medium), and `600` (semibold for key emphasis). No `700–900` display weights, no italic emphasis, no gradient text.
 - **Case:** Sentence case everywhere (never uppercase tracked labels like `NAVIGATION` or `CATEGORY`).
-- **Copy:** Plain, specific labels. No greeting headlines (`Welcome back!`), no exclamation marks in UI chrome, no trailing periods on labels/buttons.
+- **Copy:** Warm, respectful, concise labels — time-of-day greetings on Home canopies (`Good morning/afternoon/evening, <FirstName>`), `Verified specialists` (never `"pros"`), no exclamation marks in UI chrome, and state-relevant details only on Home live banners.
 
 ## 4. Spacing, Radii & Icons
 
@@ -63,7 +65,7 @@ SevaLink shares one visual identity across the **Client app**, **Worker app**, a
   - Inputs / buttons / list rows: `10px`
   - Cards: `14px`
   - Modals / bottom sheets: `18px`
-- **Icons:** `lucide-react` on Admin, `lucide_icons` on Flutter (`16–20px`, `1.5` stroke, secondary/muted text color). Zero emojis in UI chrome.
+- **Icons & Custom Vectors:** `lucide-react` on Admin, `lucide_icons` + `flutter_svg` on Flutter. The 8 core trades use custom brand-paletted single-tile SVG icons (`assets/icons/trades/*.svg` via `SevaTradeCatalog`), and key empty/stage moments use 5 Storyset-style spot SVGs (`assets/illustrations/*.svg` via `SevaIllustration`) restricted strictly to the Charcoal / Warm Stone / Vermilion-Terracotta / Copper palette. Zero emojis in UI chrome.
 
 ## 5. Motion & Microinteractions
 

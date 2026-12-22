@@ -10,5 +10,8 @@ final clientDashboardRepositoryProvider = Provider((ref) {
 
 final topWorkersProvider = FutureProvider<List<WorkerProfile>>((ref) async {
   final repository = ref.watch(clientDashboardRepositoryProvider);
-  return await repository.getDashboardData();
+  final coords = ref.watch(
+    authProvider.select((s) => (s.profileExtra.latitude, s.profileExtra.longitude)),
+  );
+  return await repository.getDashboardData(lat: coords.$1, lng: coords.$2);
 });

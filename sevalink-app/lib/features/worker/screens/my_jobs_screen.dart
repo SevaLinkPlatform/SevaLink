@@ -1,111 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'job_details_screen.dart';
-import '../../../data/models/job.dart';
-
-//  Enums & Models
-
-enum JobStatus { active, pending, completed }
-
-class WorkerJob {
-  final String id;
-  final String title;
-  final String clientName;
-  final String location;
-  final String date;
-  final String budget;
-  final JobStatus status;
-  final String? category;
-
-  const WorkerJob({
-    required this.id,
-    required this.title,
-    required this.clientName,
-    required this.location,
-    required this.date,
-    required this.budget,
-    required this.status,
-    this.category,
-  });
-
-
-}
-
-//  Mock Data — replace with Riverpod + API
-const _mockWorkerJobs = [
-  WorkerJob(
-    id: '1',
-    title: 'Electrical Wiring for New Kitchen',
-    clientName: 'Sunil Perera',
-    location: 'Dehiwala, Colombo',
-    date: '2026-05-20',
-    budget: 'Rs. 30,000',
-    status: JobStatus.active,
-    category: 'Electrical',
-  ),
-  WorkerJob(
-    id: '2',
-    title: 'Office Rewiring Project',
-    clientName: 'Lanka Enterprises',
-    location: 'Maradana, Colombo',
-    date: '2026-05-23',
-    budget: 'Rs. 75,000',
-    status: JobStatus.active,
-    category: 'Electrical',
-  ),
-  WorkerJob(
-    id: '3',
-    title: 'Bathroom Pipe Leak Repair',
-    clientName: 'Kamala Silva',
-    location: 'Peradeniya, Kandy',
-    date: '2026-05-25',
-    budget: 'Rs. 10,000',
-    status: JobStatus.pending,
-    category: 'Plumbing',
-  ),
-  WorkerJob(
-    id: '4',
-    title: 'Garden Lighting Setup',
-    clientName: 'Priya Jayawardena',
-    location: 'Battaramulla, Colombo',
-    date: '2026-05-28',
-    budget: 'Rs. 15,000',
-    status: JobStatus.pending,
-    category: 'Electrical',
-  ),
-  WorkerJob(
-    id: '5',
-    title: 'AC Installation – Living Room',
-    clientName: 'Nimal Fernando',
-    location: 'Nugegoda, Colombo',
-    date: '2026-05-10',
-    budget: 'Rs. 6,500',
-    status: JobStatus.completed,
-    category: 'AC Repair',
-  ),
-  WorkerJob(
-    id: '6',
-    title: 'Ceiling Fan Installation × 3',
-    clientName: 'Roshan De Silva',
-    location: 'Kalutara',
-    date: '2026-05-05',
-    budget: 'Rs. 4,500',
-    status: JobStatus.completed,
-    category: 'Electrical',
-  ),
-  WorkerJob(
-    id: '7',
-    title: 'DB Box Upgrade',
-    clientName: 'Malini Wijesinghe',
-    location: 'Moratuwa, Colombo',
-    date: '2026-04-28',
-    budget: 'Rs. 12,000',
-    status: JobStatus.completed,
-    category: 'Electrical',
-  ),
-];
-
-//  Screen
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons/lucide_icons.dart';
+import '../../../core/themes/app_theme.dart';
+import '../../../core/themes/seva_motion.dart';
+import '../../../core/utils/location_helper.dart';
+import '../../../core/utils/seva_currency.dart';
+import '../../../providers/worker_jobs_list_provider.dart';
+import '../../../shared/widgets/seva_widgets.dart';
 
 class MyJobsScreen extends ConsumerStatefulWidget {
   final bool showBackButton;
@@ -116,76 +19,200 @@ class MyJobsScreen extends ConsumerStatefulWidget {
 }
 
 class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  List<WorkerJob> _byStatus(JobStatus s) =>
-      _mockWorkerJobs.where((j) => j.status == s).toList();
+    with WidgetsBindingObserver {
+  int _selectedFilterIndex = 0; // 0=In progress, 1=Pending, 2=Completed
+  int _prevCompletedCount = -1;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(workerJobsListProvider.notifier).loadJobs();
+    }
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
+  List<WorkerJob> _byStatus(List<WorkerJob> all, JobStatus s) =>
+      all.where((j) => j.status == s).toList();
+
   @override
   Widget build(BuildContext context) {
-    final active    = _byStatus(JobStatus.active);
-    final pending   = _byStatus(JobStatus.pending);
-    final completed = _byStatus(JobStatus.completed);
+    final c = context.sevaColors;
+    final jobsState = ref.watch(workerJobsListProvider);
+    final jobs = jobsState.jobs;
+    final isLoading = jobsState.isLoading;
+    final error = jobsState.error;
+
+    final active = _byStatus(jobs, JobStatus.active);
+    final pending = _byStatus(jobs, JobStatus.pending);
+    final completed = _byStatus(jobs, JobStatus.completed);
+
+    if (!isLoading) {
+      if (_prevCompletedCount >= 0 && completed.length > _prevCompletedCount) {
+        _prevCompletedCount = completed.length;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _selectedFilterIndex != 2) {
+            setState(() => _selectedFilterIndex = 2);
+          }
+        });
+      } else {
+        _prevCompletedCount = completed.length;
+      }
+    }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FB),
+      backgroundColor: c.bodyBg,
+      appBar: SevaAppBar(
+        title: 'My jobs',
+        showBack: widget.showBackButton,
+      ),
       body: Column(
         children: [
-          //  Header
-          _buildHeader(active.length, pending.length, completed.length),
-
-          // Tab content
+          _buildHeader(c, active.length, pending.length, completed.length),
           Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _JobList(
-                  jobs: active,
-                  emptyLabel: 'No active jobs right now',
-                  onMarkDone: (_) => ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Job marked as done!'),
-                      backgroundColor: Color(0xFF0F9B8E),
-                    ),
-                  ),
-                ),
-                _JobList(
-                  jobs: pending,
-                  emptyLabel: 'No upcoming jobs scheduled',
-                  onViewDetails: (job) => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => JobDetailsScreen(
-                        job: Job(
-                          id: int.tryParse(job.id) ?? 0,
-                          title: job.title,
-                          description: 'No description available.',
-                          location: job.location,
-                          postedAt: job.date,
-                          minBudget: 0,
-                          maxBudget: 0,
-                          isNew: false,
-                          category: job.category ?? '',
-                        ),
+            child: isLoading
+                ? ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: 3,
+                    itemBuilder: (_, _) => const Padding(
+                      padding: EdgeInsets.only(bottom: 12),
+                      child: SevaSkeleton(
+                        height: 138,
+                        radius: AppTheme.radiusCard,
                       ),
                     ),
-                  ),
-                ),
-                _JobList(jobs: completed, emptyLabel: 'No completed jobs yet'),
+                  )
+                : error != null
+                    ? SevaEmptyState(
+                        icon: LucideIcons.alertCircle,
+                        title: 'Failed to load jobs',
+                        message: error.replaceAll('Exception: ', ''),
+                        actionLabel: 'Try again',
+                        onAction: () => ref
+                            .read(workerJobsListProvider.notifier)
+                            .loadJobs(),
+                      )
+                    : AnimatedSwitcher(
+                        duration: SevaMotion.medium,
+                        switchInCurve: SevaMotion.easeOut,
+                        switchOutCurve: SevaMotion.easeOut,
+                        child: KeyedSubtree(
+                          key: ValueKey(_selectedFilterIndex),
+                          child: _buildFilteredList(
+                            active,
+                            pending,
+                            completed,
+                          ),
+                        ),
+                      ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilteredList(
+    List<WorkerJob> active,
+    List<WorkerJob> pending,
+    List<WorkerJob> completed,
+  ) {
+    Future<void> onRefresh() =>
+        ref.read(workerJobsListProvider.notifier).loadJobs();
+
+    switch (_selectedFilterIndex) {
+      case 0:
+        return _JobDocketList(
+          jobs: active,
+          emptyTitle: 'No active jobs right now',
+          emptyMessage:
+              'Accepted quotes and ongoing assignments appear here. Pull down to refresh.',
+          onRefresh: onRefresh,
+        );
+      case 1:
+        return _JobDocketList(
+          jobs: pending,
+          emptyTitle: 'No pending quotes',
+          emptyMessage:
+              'Quotes awaiting client approval will appear here. Pull down to refresh.',
+          onRefresh: onRefresh,
+        );
+      case 2:
+      default:
+        return _JobDocketList(
+          jobs: completed,
+          emptyTitle: 'No completed jobs yet',
+          emptyMessage:
+              'Finished jobs with confirmed payment are archived here.',
+          onRefresh: onRefresh,
+        );
+    }
+  }
+
+  Widget _buildHeader(
+    SevaLinkColors c,
+    int active,
+    int pending,
+    int completed,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: c.cardBg,
+        border: Border(bottom: BorderSide(color: c.border, width: 1)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Row(
+              children: [
+                _summaryChip(c, '$active', 'In progress', c.accent),
+                const SizedBox(width: 8),
+                _summaryChip(c, '$pending', 'Pending', c.warning),
+                const SizedBox(width: 8),
+                _summaryChip(c, '$completed', 'Completed', c.positive),
               ],
+            ),
+          ),
+          Divider(height: 1, color: c.border),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _buildStadiumFilter(
+                    c,
+                    index: 0,
+                    label: 'In progress ($active)',
+                    icon: LucideIcons.wrench,
+                  ),
+                  const SizedBox(width: 8),
+                  _buildStadiumFilter(
+                    c,
+                    index: 1,
+                    label: 'Pending ($pending)',
+                    icon: LucideIcons.clock,
+                  ),
+                  const SizedBox(width: 8),
+                  _buildStadiumFilter(
+                    c,
+                    index: 2,
+                    label: 'Completed ($completed)',
+                    icon: LucideIcons.checkCircle2,
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -193,88 +220,45 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
     );
   }
 
-  Widget _buildHeader(int active, int pending, int completed) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF1A3FBB), Color(0xFF0E257A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+  Widget _buildStadiumFilter(
+    SevaLinkColors c, {
+    required int index,
+    required String label,
+    required IconData icon,
+  }) {
+    final selected = _selectedFilterIndex == index;
+    return SevaTapScale(
+      onTap: () => setState(() => _selectedFilterIndex = index),
+      child: AnimatedContainer(
+        duration: SevaMotion.fast,
+        curve: SevaMotion.easeOut,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          color: selected ? c.accent : c.cardBg2,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected ? c.accent : c.border,
+          ),
         ),
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(28),
-          bottomRight: Radius.circular(28),
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Column(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // Title row
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Row(
-                children: [
-                  if (widget.showBackButton)
-                    GestureDetector(
-                      onTap: () => Navigator.pop(context),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.15),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.arrow_back_rounded,
-                            color: Colors.white, size: 20),
-                      ),
-                    ),
-                  if (widget.showBackButton) const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'My Jobs',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            Icon(
+              icon,
+              size: 13.5,
+              color: selected ? Colors.white : c.textSecondary,
             ),
-
-            // Summary chips
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Row(
-                children: [
-                  _summaryChip('$active', 'Active', const Color(0xFF0F9B8E)),
-                  const SizedBox(width: 10),
-                  _summaryChip('$pending', 'To-Do', const Color(0xFFF59E0B)),
-                  const SizedBox(width: 10),
-                  _summaryChip('$completed', 'Done', Colors.white54),
-                ],
+            const SizedBox(width: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: selected ? Colors.white : c.textSecondary,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                fontFeatures: AppTheme.tabularFigures,
               ),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Tabs
-            TabBar(
-              controller: _tabController,
-              indicatorColor: Colors.white,
-              indicatorWeight: 3,
-              indicatorSize: TabBarIndicatorSize.label,
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.white54,
-              labelStyle: const TextStyle(
-                  fontWeight: FontWeight.w700, fontSize: 14),
-              unselectedLabelStyle: const TextStyle(fontSize: 13),
-              tabs: [
-                Tab(text: 'Active ($active)'),
-                Tab(text: 'To-Do ($pending)'),
-                Tab(text: 'Done ($completed)'),
-              ],
             ),
           ],
         ),
@@ -282,25 +266,40 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
     );
   }
 
-  Widget _summaryChip(String count, String label, Color color) {
+  Widget _summaryChip(
+    SevaLinkColors c,
+    String count,
+    String label,
+    Color toneColor,
+  ) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha:0.12),
-          borderRadius: BorderRadius.circular(14),
+          color: c.cardBg2,
+          borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+          border: Border.all(color: c.border),
         ),
         child: Column(
           children: [
-            Text(count,
-                style: TextStyle(
-                    color: color,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold)),
+            Text(
+              count,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.monoTextStyle(
+                color: toneColor,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const SizedBox(height: 2),
-            Text(label,
-                style: const TextStyle(
-                    color: Colors.white70, fontSize: 11)),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: c.textSecondary, fontSize: 11),
+            ),
           ],
         ),
       ),
@@ -308,272 +307,302 @@ class _MyJobsScreenState extends ConsumerState<MyJobsScreen>
   }
 }
 
-//  Job List
-
-class _JobList extends StatelessWidget {
+class _JobDocketList extends StatelessWidget {
   final List<WorkerJob> jobs;
-  final String emptyLabel;
-  final void Function(String id)? onMarkDone;
-  final void Function(WorkerJob job)? onViewDetails;
+  final String emptyTitle;
+  final String emptyMessage;
+  final RefreshCallback? onRefresh;
 
-  const _JobList({
+  const _JobDocketList({
     required this.jobs,
-    required this.emptyLabel,
-    this.onMarkDone,
-    this.onViewDetails,
+    required this.emptyTitle,
+    required this.emptyMessage,
+    this.onRefresh,
   });
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
+
+    final Widget content;
     if (jobs.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.work_off_outlined,
-                size: 64, color: Colors.grey.shade300),
-            const SizedBox(height: 12),
-            Text(emptyLabel,
-                style: TextStyle(
-                    color: Colors.grey.shade400, fontSize: 15)),
-          ],
+      content = LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: constraints.maxHeight > 32
+                  ? constraints.maxHeight - 32
+                  : 0,
+            ),
+            child: Center(
+              child: SevaCard(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SevaIllustration.emptyRequests(height: 132),
+                    const SizedBox(height: 14),
+                    Text(
+                      emptyTitle,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: c.textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      emptyMessage,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: c.textSecondary,
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       );
+    } else {
+      content = ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+        physics: const AlwaysScrollableScrollPhysics(),
+        itemCount: jobs.length,
+        itemBuilder: (context, i) => _DocketCard(job: jobs[i]),
+      );
     }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-      itemCount: jobs.length,
-      itemBuilder: (_, i) => _JobCard(
-        job: jobs[i],
-        onMarkDone: onMarkDone == null ? null : () => onMarkDone!(jobs[i].id),
-        onViewDetails: onViewDetails == null ? null : () => onViewDetails!(jobs[i]),
+
+    if (onRefresh != null) {
+      return RefreshIndicator(
+        onRefresh: onRefresh!,
+        color: c.accent,
+        child: content,
+      );
+    }
+    return content;
+  }
+}
+
+class _DocketCard extends StatelessWidget {
+  final WorkerJob job;
+  const _DocketCard({required this.job});
+
+  String get _statusKey {
+    switch (job.status) {
+      case JobStatus.active:
+        return 'IN_PROGRESS';
+      case JobStatus.pending:
+        return 'PENDING';
+      case JobStatus.completed:
+        return 'COMPLETED';
+    }
+  }
+
+  String _formatBudget(String raw) {
+    final cleaned = raw.replaceAll('Rs.', '').replaceAll(',', '').trim();
+    final numVal = num.tryParse(cleaned);
+    if (numVal != null) {
+      return SevaCurrency.formatLkr(numVal);
+    }
+    return raw;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.sevaColors;
+    final trade = SevaTradeCatalog.match(job.category ?? '');
+    final approxArea = getApproximateLocation(job.location);
+    final areaLabel = approxArea.isNotEmpty ? approxArea : job.location;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SevaCard(
+        onTap: () => context.push('/worker/jobs/${job.id}/timeline'),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: c.surface2,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+                    border: Border.all(color: c.border),
+                  ),
+                  child: SvgPicture.asset(trade.svgAsset),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    job.category != null && job.category!.trim().isNotEmpty
+                        ? job.category!
+                        : trade.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: c.textMuted,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                SevaStatusBadge.fromStatus(_statusKey),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              job.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: c.textPrimary,
+                height: 1.25,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Divider(height: 1, color: c.divider),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                if (job.clientName.trim().isNotEmpty)
+                  _DocketToken(
+                    icon: LucideIcons.user,
+                    label: job.clientName.trim(),
+                  ),
+                if (areaLabel.trim().isNotEmpty)
+                  _DocketToken(
+                    icon: LucideIcons.mapPin,
+                    label: areaLabel.trim(),
+                  ),
+                if (job.date.trim().isNotEmpty)
+                  _DocketToken(
+                    icon: LucideIcons.calendar,
+                    label: job.date.trim(),
+                    mono: true,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: c.surface2,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+                      border: Border.all(color: c.border),
+                    ),
+                    child: Text(
+                      _formatBudget(job.budget),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTheme.monoTextStyle(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      job.status == JobStatus.active ? 'Update' : 'Timeline',
+                      style: TextStyle(
+                        color: job.status == JobStatus.active
+                            ? c.accent
+                            : c.textSecondary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 3),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: 16,
+                      color: job.status == JobStatus.active
+                          ? c.accent
+                          : c.textMuted,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-// Job Card
-class _JobCard extends StatelessWidget {
-  final WorkerJob job;
-  final VoidCallback? onMarkDone;
-  final VoidCallback? onViewDetails;
-  const _JobCard({required this.job, this.onMarkDone, this.onViewDetails});
+class _DocketToken extends StatelessWidget {
+  const _DocketToken({
+    required this.icon,
+    required this.label,
+    this.mono = false,
+  });
 
-  Color get _statusColor {
-    switch (job.status) {
-      case JobStatus.active:    return const Color(0xFF0F9B8E);
-      case JobStatus.pending:   return const Color(0xFFF59E0B);
-      case JobStatus.completed: return const Color(0xFF6B7280);
-    }
-  }
-
-  String get _statusLabel {
-    switch (job.status) {
-      case JobStatus.active:    return 'Active';
-      case JobStatus.pending:   return 'To-Do';
-      case JobStatus.completed: return 'Completed';
-    }
-  }
-
-  IconData get _statusIcon {
-    switch (job.status) {
-      case JobStatus.active:    return Icons.play_circle_outline_rounded;
-      case JobStatus.pending:   return Icons.schedule_rounded;
-      case JobStatus.completed: return Icons.check_circle_outline_rounded;
-    }
-  }
+  final IconData icon;
+  final String label;
+  final bool mono;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha:0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+        color: c.surface2,
+        borderRadius: BorderRadius.circular(AppTheme.radiusTag),
+        border: Border.all(color: c.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12.5, color: c.textMuted),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: mono
+                  ? AppTheme.monoTextStyle(
+                      fontSize: 11.5,
+                      color: c.textSecondary,
+                    )
+                  : TextStyle(
+                      fontSize: 11.5,
+                      color: c.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+            ),
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            //  Title + status
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Category icon
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: _statusColor.withValues(alpha:0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(_statusIcon, color: _statusColor, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(job.title,
-                          style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF1F2937))),
-                      if (job.category != null) ...[
-                        const SizedBox(height: 2),
-                        Text(job.category!,
-                            style: const TextStyle(
-                                fontSize: 12,
-                                color: Color(0xFF9CA3AF))),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // Status badge
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: _statusColor.withValues(alpha:0.1),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    _statusLabel,
-                    style: TextStyle(
-                        color: _statusColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 14),
-            const Divider(height: 1, color: Color(0xFFF3F4F6)),
-            const SizedBox(height: 12),
-
-            //  Details
-            _infoRow(Icons.person_outline_rounded, job.clientName),
-            const SizedBox(height: 6),
-            _infoRow(Icons.location_on_outlined, job.location),
-            const SizedBox(height: 6),
-            _infoRow(Icons.calendar_today_outlined, job.date),
-
-            const SizedBox(height: 14),
-
-            //  Budget + action button
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8F5F2),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    job.budget,
-                    style: const TextStyle(
-                        color: Color(0xFF006B5E),
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13),
-                  ),
-                ),
-                const Spacer(),
-                _actionButton(),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
-  }
-
-  Widget _infoRow(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 14, color: const Color(0xFF9CA3AF)),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(text,
-              style: const TextStyle(
-                  color: Color(0xFF6B7280), fontSize: 13)),
-        ),
-      ],
-    );
-  }
-
-  Widget _actionButton() {
-    switch (job.status) {
-      case JobStatus.active:
-        return ElevatedButton.icon(
-          onPressed: onMarkDone,
-          icon: const Icon(Icons.check_rounded,
-              size: 15, color: Colors.white),
-          label: const Text('Mark Done',
-              style: TextStyle(color: Colors.white, fontSize: 13)),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF0F9B8E),
-            padding: const EdgeInsets.symmetric(
-                horizontal: 14, vertical: 8),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12)),
-            elevation: 0,
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-        );
-
-
-      case JobStatus.pending:
-        return OutlinedButton.icon(
-          onPressed: onViewDetails,
-          icon: const Icon(Icons.visibility_outlined,
-              size: 15, color: Color(0xFFF59E0B)),
-          label: const Text('View',
-              style: TextStyle(
-                  color: Color(0xFFF59E0B), fontSize: 13)),
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 14, vertical: 8),
-            side: const BorderSide(color: Color(0xFFF59E0B)),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12)),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-        );
-
-      case JobStatus.completed:
-        return Container(
-          padding: const EdgeInsets.symmetric(
-              horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF3F4F6),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Row(
-            children: [
-              Icon(Icons.check_circle_rounded,
-                  size: 14, color: Color(0xFF6B7280)),
-              SizedBox(width: 4),
-              Text('Completed',
-                  style: TextStyle(
-                      color: Color(0xFF6B7280),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600)),
-            ],
-          ),
-        );
-    }
   }
 }

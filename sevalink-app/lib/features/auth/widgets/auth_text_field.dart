@@ -1,4 +1,6 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import '../../../core/themes/app_theme.dart';
+
 class AuthTextField extends StatelessWidget {
   final String label;
   final String hint;
@@ -27,18 +29,20 @@ class AuthTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.sevaColors;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: Color(0xFF0D1B2A),
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w500,
+            color: c.textPrimary,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         TextFormField(
           controller: controller,
           obscureText: isPassword,
@@ -46,10 +50,41 @@ class AuthTextField extends StatelessWidget {
           validator: validator,
           onTap: onTap,
           readOnly: readOnly,
+          style: TextStyle(
+            color: c.textPrimary,
+            fontSize: 15,
+          ),
           decoration: InputDecoration(
+            filled: true,
+            fillColor: c.inputFill,
             hintText: hint,
-            prefixIcon: Icon(prefixIcon, color: const Color(0xFF6B7280), size: 20),
+            hintStyle: TextStyle(color: c.textMuted, fontSize: 14),
+            prefixIcon: Icon(prefixIcon, color: c.textMuted, size: 18),
             suffixIcon: suffixIcon,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.border),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.border),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.accent, width: 1.5),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.danger),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radiusControl),
+              borderSide: BorderSide(color: c.danger, width: 1.5),
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 14,
+            ),
           ),
         ),
       ],

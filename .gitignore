@@ -28,3 +28,9 @@ replay_pid*
 # Firebase service account credentials key (Private Key)
 **/firebase-service-account.json
 
+# Local notes and defense guides
+VIVA_GUIDE.md
+
+# Uploaded user assets (local storage)
+sevalink-backend/uploads/*
+!sevalink-backend/uploads/.gitkeep

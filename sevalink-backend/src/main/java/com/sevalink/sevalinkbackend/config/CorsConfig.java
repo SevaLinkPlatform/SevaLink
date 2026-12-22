@@ -19,14 +19,14 @@ public class CorsConfig {
         // (Flutter web, Vite, etc. use different/random ports)
         config.setAllowedOriginPatterns(List.of(
                 "http://localhost:*",
-                "http://10.0.2.2:*",   // Android emulator
-                "http://192.168.*:*"   // Real devices on local network
+                "http://127.0.0.1:*",
+                "http://10.*:*",
+                "http://172.*:*",
+                "http://192.168.*:*"
         ));
 
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        // Include WebSocket upgrade headers alongside existing wildcard
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
-        config.setExposedHeaders(List.of("Authorization"));
         config.setAllowCredentials(true);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
@@ -34,4 +34,4 @@ public class CorsConfig {
 
         return source;
     }
-}
+}

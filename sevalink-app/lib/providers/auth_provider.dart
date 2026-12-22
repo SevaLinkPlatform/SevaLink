@@ -13,6 +13,8 @@ const _kLocation  = 'profile_location';
 const _kBio       = 'profile_bio';
 const _kRate      = 'profile_rate';
 const _kImagePath = 'profile_image_path';
+const _kLatitude  = 'profile_latitude';
+const _kLongitude = 'profile_longitude';
 
 // ProfileExtra
 class ProfileExtra {
@@ -20,12 +22,16 @@ class ProfileExtra {
   final String bio;
   final String hourlyRate;
   final String? profileImagePath;
+  final double? latitude;
+  final double? longitude;
 
   const ProfileExtra({
     this.location = 'Colombo, Sri Lanka',
     this.bio = 'Experienced electrician with 8+ years working on residential and commercial projects.',
     this.hourlyRate = '2,500',
     this.profileImagePath,
+    this.latitude,
+    this.longitude,
   });
 
   ProfileExtra copyWith({
@@ -33,6 +39,8 @@ class ProfileExtra {
     String? bio,
     String? hourlyRate,
     String? profileImagePath,
+    double? latitude,
+    double? longitude,
     bool clearProfileImage = false,
   }) {
     return ProfileExtra(
@@ -41,6 +49,8 @@ class ProfileExtra {
       hourlyRate: hourlyRate ?? this.hourlyRate,
       profileImagePath:
           clearProfileImage ? null : (profileImagePath ?? this.profileImagePath),
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
     );
   }
 }
@@ -101,43 +111,48 @@ class AuthNotifier extends Notifier<AuthState> {
       final token = await _secureStorage.read(key: 'access_token');
       if (token != null) {
         final user = await _repository.getCurrentUser();
-
-        // Restore saved profile overrides from SharedPreferences
-        final prefs = await SharedPreferences.getInstance();
-        final savedName  = prefs.getString(_kName);
-        final savedPhone = prefs.getString(_kPhone);
-        final extra = ProfileExtra(
-          location:         prefs.getString(_kLocation)  ?? 'Colombo, Sri Lanka',
-          bio:              prefs.getString(_kBio)        ?? 'Experienced electrician with 8+ years working on residential and commercial projects.',
-          hourlyRate:       prefs.getString(_kRate)       ?? '2,500',
-          profileImagePath: prefs.getString(_kImagePath),
-        );
-
-        // Apply local name/phone overrides if user previously edited them
-        final effectiveUser = User(
-          id:          user.id,
-          fullName:    savedName  ?? user.fullName,
-          email:       user.email,
-          phoneNumber: savedPhone ?? user.phoneNumber,
-          role:        user.role,
-        );
-
-        state = state.copyWith(
-          user: effectiveUser,
-          profileExtra: extra,
-          isLoading: false,
-        );
+        await _restoreLocalProfileData(user);
       } else {
         state = state.copyWith(isLoading: false);
       }
     } catch (e) {
-      await logout();
-      state = state.copyWith(isLoading: false, error: e.toString());
+      // Clear tokens silently (avoid calling logout which makes another network request)
+      await _secureStorage.deleteAll();
+      state = AuthState();
     }
+  }
+
+  Future<void> _restoreLocalProfileData(User apiUser) async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedName  = prefs.getString('${_kName}_${apiUser.id}');
+    final savedPhone = prefs.getString('${_kPhone}_${apiUser.id}');
+    final extra = ProfileExtra(
+      location:         prefs.getString('${_kLocation}_${apiUser.id}')  ?? 'Colombo, Sri Lanka',
+      bio:              prefs.getString('${_kBio}_${apiUser.id}')        ?? 'Experienced electrician with 8+ years working on residential and commercial projects.',
+      hourlyRate:       prefs.getString('${_kRate}_${apiUser.id}')       ?? '2,500',
+      profileImagePath: prefs.getString('${_kImagePath}_${apiUser.id}'),
+      latitude:         prefs.getDouble('${_kLatitude}_${apiUser.id}'),
+      longitude:        prefs.getDouble('${_kLongitude}_${apiUser.id}'),
+    );
+
+    final effectiveUser = User(
+      id:          apiUser.id,
+      fullName:    savedName  ?? apiUser.fullName,
+      email:       apiUser.email,
+      phoneNumber: savedPhone ?? apiUser.phoneNumber,
+      role:        apiUser.role,
+    );
+
+    state = state.copyWith(
+      user: effectiveUser,
+      profileExtra: extra,
+      isLoading: false,
+    );
   }
 
   //  Save all profile fields to disk
   Future<void> _saveProfileToPrefs({
+    required int userId,
     required String fullName,
     required String phoneNumber,
     required String location,
@@ -145,17 +160,25 @@ class AuthNotifier extends Notifier<AuthState> {
     required String hourlyRate,
     String? imagePath,
     bool clearImage = false,
+    double? latitude,
+    double? longitude,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kName,     fullName);
-    await prefs.setString(_kPhone,    phoneNumber);
-    await prefs.setString(_kLocation, location);
-    await prefs.setString(_kBio,      bio);
-    await prefs.setString(_kRate,     hourlyRate);
+    await prefs.setString('${_kName}_$userId',     fullName);
+    await prefs.setString('${_kPhone}_$userId',    phoneNumber);
+    await prefs.setString('${_kLocation}_$userId', location);
+    await prefs.setString('${_kBio}_$userId',      bio);
+    await prefs.setString('${_kRate}_$userId',     hourlyRate);
+    if (latitude != null) {
+      await prefs.setDouble('${_kLatitude}_$userId', latitude);
+    }
+    if (longitude != null) {
+      await prefs.setDouble('${_kLongitude}_$userId', longitude);
+    }
     if (clearImage) {
-      await prefs.remove(_kImagePath);
+      await prefs.remove('${_kImagePath}_$userId');
     } else if (imagePath != null) {
-      await prefs.setString(_kImagePath, imagePath);
+      await prefs.setString('${_kImagePath}_$userId', imagePath);
     }
   }
 
@@ -169,7 +192,7 @@ class AuthNotifier extends Notifier<AuthState> {
       await _secureStorage.write(key: 'access_token',  value: data['accessToken']);
       await _secureStorage.write(key: 'refresh_token', value: data['refreshToken']);
       final user = User.fromJson(data['user']);
-      state = state.copyWith(user: user, isLoading: false);
+      await _restoreLocalProfileData(user);
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
@@ -185,7 +208,7 @@ class AuthNotifier extends Notifier<AuthState> {
       await _secureStorage.write(key: 'access_token',  value: data['accessToken']);
       await _secureStorage.write(key: 'refresh_token', value: data['refreshToken']);
       final user = User.fromJson(data['user']);
-      state = state.copyWith(user: user, isLoading: false);
+      await _restoreLocalProfileData(user);
       return true;
     } catch (e) {
       state = state.copyWith(isLoading: false, error: e.toString());
@@ -220,6 +243,7 @@ class AuthNotifier extends Notifier<AuthState> {
     );
     // Persist to disk
     _saveProfileToPrefs(
+      userId:      state.user!.id,
       fullName:    fullName,
       phoneNumber: phoneNumber,
       location:    location,
@@ -238,6 +262,7 @@ class AuthNotifier extends Notifier<AuthState> {
     );
     // Persist to disk
     _saveProfileToPrefs(
+      userId:      state.user?.id ?? 0,
       fullName:    state.user?.fullName    ?? '',
       phoneNumber: state.user?.phoneNumber ?? '',
       location:    state.profileExtra.location,
@@ -245,7 +270,38 @@ class AuthNotifier extends Notifier<AuthState> {
       hourlyRate:  state.profileExtra.hourlyRate,
       imagePath:   imagePath,
       clearImage:  imagePath == null,
+      latitude:    state.profileExtra.latitude,
+      longitude:   state.profileExtra.longitude,
     );
+  }
+
+  // ── Update profile location (in-memory + disk) ────────────────────────────
+  void updateLocation({
+    required String location,
+    double? latitude,
+    double? longitude,
+  }) {
+    state = state.copyWith(
+      profileExtra: state.profileExtra.copyWith(
+        location: location,
+        latitude: latitude,
+        longitude: longitude,
+      ),
+    );
+    // Persist to disk
+    if (state.user != null) {
+      _saveProfileToPrefs(
+        userId:      state.user!.id,
+        fullName:    state.user!.fullName,
+        phoneNumber: state.user!.phoneNumber,
+        location:    location,
+        bio:         state.profileExtra.bio,
+        hourlyRate:  state.profileExtra.hourlyRate,
+        imagePath:   state.profileExtra.profileImagePath,
+        latitude:    latitude,
+        longitude:   longitude,
+      );
+    }
   }
 
   // ── Logout ────────────────────────────────────────────────────────────────

@@ -2,8 +2,11 @@ package com.sevalink.sevalinkbackend.service;
 
 import com.sevalink.sevalinkbackend.dto.*;
 import com.sevalink.sevalinkbackend.model.User;
+import com.sevalink.sevalinkbackend.model.UserRole;
 import com.sevalink.sevalinkbackend.repository.UserRepository;
 import com.sevalink.sevalinkbackend.security.JwtTokenProvider;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -11,9 +14,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import com.sevalink.sevalinkbackend.dto.UpdateProfileRequest;
 
 @Service
 public class AuthService {
+
+    private static final Logger logger = LoggerFactory.getLogger(AuthService.class);
 
     @Autowired
     private UserRepository userRepository;
@@ -33,6 +39,11 @@ public class AuthService {
      */
     @Transactional
     public AuthResponse register(RegisterRequest request) {
+
+        // STEP 0: Prevent public ADMIN self-registration
+        if (request.getRole() == null || UserRole.ADMIN.equals(request.getRole())) {
+            throw new RuntimeException("Admin accounts cannot be self-registered");
+        }
 
         // STEP 1: Validate email doesn't exist
         if (userRepository.existsByEmail(request.getEmail())) {
@@ -73,6 +84,35 @@ public class AuthService {
 
         // STEP 8: Convert User entity to UserDTO (hides password hash)
         UserDTO userDTO = convertToDTO(savedUser);
+
+        // Send email to admin if a WORKER registers and alert is enabled
+        try {
+            if (UserRole.WORKER.equals(savedUser.getRole())) {
+                java.util.List<User> admins = userRepository.findAllByRole(UserRole.ADMIN);
+                for (User admin : admins) {
+                    if (admin.getWorkerRegistrationAlerts() != null && admin.getWorkerRegistrationAlerts()) {
+                        String subject = "SevaLink Admin - New Worker Registered";
+                        String body = String.format(
+                            "Hello %s,\n\n" +
+                            "A new worker has registered on the SevaLink platform.\n\n" +
+                            "Worker Details:\n" +
+                            "Name: %s\n" +
+                            "Email: %s\n" +
+                            "Phone: %s\n\n" +
+                            "Please login to the Admin Dashboard to manage user verifications.\n\n" +
+                            "Best regards,\nSevaLink System",
+                            admin.getFullName(),
+                            savedUser.getFullName(),
+                            savedUser.getEmail(),
+                            savedUser.getPhoneNumber()
+                        );
+                        emailService.sendEmail(admin.getEmail(), subject, body);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Failed to send worker registration email alert: " + e.getMessage());
+        }
 
         // STEP 9: Return AuthResponse with tokens + user info
         return new AuthResponse(accessToken, refreshToken, userDTO);
@@ -139,7 +179,10 @@ public class AuthService {
         userRepository.save(user);
 
         // Send email with reset link
-        emailService.sendPasswordResetEmail(user.getEmail(), resetToken);
+        boolean emailSent = emailService.sendPasswordResetEmail(user.getEmail(), resetToken);
+        if (!emailSent) {
+            logger.warn("Password reset PIN was generated successfully but email delivery failed. PIN logged in server output.");
+        }
     }
 
     /**
@@ -220,6 +263,46 @@ public class AuthService {
     }
 
     /**
+     * UPDATE PROFILE - Update current user's profile
+     */
+    @Transactional
+    public UserDTO updateProfile(String email, UpdateProfileRequest request) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        // If email is being changed, ensure it's not taken
+        if (request.getEmail() != null && !request.getEmail().equals(user.getEmail())) {
+            if (userRepository.existsByEmail(request.getEmail())) {
+                throw new RuntimeException("Email already in use");
+            }
+            user.setEmail(request.getEmail());
+        }
+
+        if (request.getFullName() != null) user.setFullName(request.getFullName());
+        if (request.getPhoneNumber() != null) user.setPhoneNumber(request.getPhoneNumber());
+        if (request.getBirthday() != null) user.setBirthday(request.getBirthday());
+        if (request.getLocation() != null) user.setLocation(request.getLocation());
+        if (request.getProfileImageUrl() != null) user.setProfileImageUrl(request.getProfileImageUrl());
+        if (request.getComplaintAlerts() != null) user.setComplaintAlerts(request.getComplaintAlerts());
+        if (request.getWorkerRegistrationAlerts() != null) user.setWorkerRegistrationAlerts(request.getWorkerRegistrationAlerts());
+
+        // Change password if requested
+        if (request.getNewPassword() != null && !request.getNewPassword().isBlank()) {
+            if (request.getOldPassword() == null || request.getOldPassword().isBlank()) {
+                throw new RuntimeException("Current password is required to change password");
+            }
+            if (!passwordEncoder.matches(request.getOldPassword(), user.getPasswordHash())) {
+                throw new RuntimeException("Current password is incorrect");
+            }
+            user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        }
+
+        user.setUpdatedAt(LocalDateTime.now());
+        User saved = userRepository.save(user);
+        return convertToDTO(saved);
+    }
+
+    /**
      * HELPER METHOD: Convert User entity to UserDTO
      * This is where we hide sensitive data (password hash)
      */
@@ -233,6 +316,8 @@ public class AuthService {
         dto.setBirthday(user.getBirthday());
         dto.setIsPhoneVerified(user.getIsPhoneVerified());
         dto.setIsActive(user.getIsActive());
+        dto.setComplaintAlerts(user.getComplaintAlerts());
+        dto.setWorkerRegistrationAlerts(user.getWorkerRegistrationAlerts());
         // Notice: passwordHash is NOT copied!
         return dto;
     }

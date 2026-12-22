@@ -43,21 +43,24 @@ public class SecurityConfig {
 
                         // Public endpoints (no authentication needed)
                         .requestMatchers(
-                                    "/api/auth/**"
+                                    "/api/auth/**",
+                                    "/error"
                                 ).permitAll()
                         .requestMatchers("/api/public/**").permitAll()
-
-                        // WebSocket SockJS handshake — auth happens at STOMP CONNECT level
-                        .requestMatchers("/ws-chat/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/categories", "/api/categories/**").permitAll()
 
                         // Role-based protected endpoints
                         .requestMatchers("/api/client/**").hasRole("CLIENT")
-                        .requestMatchers("/api/worker/**").hasRole("WORKER")
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
-
-                        // Report endpoints:
-                        //   /api/reports/**        → any authenticated user (covered by anyRequest below)
-                        //   /api/admin/reports/**  → ADMIN only (covered by /api/admin/** above)
+                        .requestMatchers("/api/worker/**", "/api/workers/me", "/api/workers/me/**").hasRole("WORKER")
+                        .requestMatchers(
+                                "/api/admin/**",
+                                "/api/workers/admin",
+                                "/api/workers/*/verify",
+                                "/api/workers/*/reject",
+                                "/api/workers/*/status",
+                                "/api/jobs/admin"
+                        ).hasRole("ADMIN")
+                        .requestMatchers("/api/chat/**").authenticated()
 
                         // All other requests need authentication
                         .anyRequest().authenticated()

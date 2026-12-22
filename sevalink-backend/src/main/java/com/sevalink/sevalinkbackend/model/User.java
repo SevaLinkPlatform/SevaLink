@@ -46,6 +46,15 @@ public class User {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    private String profileImageUrl;
+    private String location;
+
+    @Column(name = "complaint_alerts")
+    private Boolean complaintAlerts = true;
+
+    @Column(name = "worker_registration_alerts")
+    private Boolean workerRegistrationAlerts = true;
+
     @Column(nullable = false)
     private LocalDateTime updatedAt;
 

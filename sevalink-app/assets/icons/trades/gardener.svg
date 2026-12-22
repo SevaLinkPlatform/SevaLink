@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <ellipse cx="32" cy="54" rx="18" ry="4" fill="#CFC7BA" opacity="0.55"/>
+  <path d="M18 32L10 24L12.5 21.5L21 27.5" fill="#E86F2C"/>
+  <path d="M18 32L10 24L12.5 21.5L21 27.5" stroke="#262220" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M8.5 22.5L11.5 19.5" stroke="#D94111" stroke-width="3" stroke-linecap="round"/>
+  <path d="M21 25H40C42.2 25 44 26.8 44 29V46C44 48.8 41.8 51 39 51H23C20.2 51 18 48.8 18 46V28C18 26.3 19.3 25 21 25Z" fill="#D94111" stroke="#262220" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M25 25V20.5C25 18 27 16 29.5 16H33.5C36 16 38 18 38 20.5V25" stroke="#443E3A" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M44 29H48.5C51.5 29 54 31.5 54 34.5V41C54 44 51.5 46.5 48.5 46.5H44" stroke="#443E3A" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M31 41C31 36.2 34.4 33 38.5 33C38.5 37.8 35.1 41 31 41Z" fill="#F5B183" stroke="#262220" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M31 41C31 37.4 28.4 35 25.2 35C25.2 38.6 27.8 41 31 41Z" fill="#FAF8F5" stroke="#262220" stroke-width="1.6" stroke-linejoin="round"/>
+</svg>

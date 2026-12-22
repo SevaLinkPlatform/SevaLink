@@ -2,6 +2,7 @@ package com.sevalink.sevalinkbackend.controller;
 
 import com.sevalink.sevalinkbackend.model.User;
 import com.sevalink.sevalinkbackend.service.UserService;
+import com.sevalink.sevalinkbackend.dto.ApiResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -29,6 +30,28 @@ public class UserController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    // PUT http://localhost:8080/api/users/1
+    @PutMapping("/{id}")
+    public ResponseEntity<?> updateUser(@PathVariable Long id, @RequestBody User payload) {
+        try {
+            User updated = userService.updateUser(id, payload);
+            return ResponseEntity.ok(updated);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    // DELETE (soft block) http://localhost:8080/api/users/1
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> blockUser(@PathVariable Long id) {
+        try {
+            userService.blockUser(id);
+            return ResponseEntity.ok(ApiResponse.success("User blocked", null));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
     // POST http://localhost:8080/api/users/register
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody User user) {
@@ -36,7 +59,7 @@ public class UserController {
             User saved = userService.registerUser(user);
             return ResponseEntity.ok(saved);
         } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         }
     }
 

@@ -1,88 +1,70 @@
 import 'package:dio/dio.dart';
-import '../../core/constants/api_endpoints.dart';
 import '../../core/network/dio_client.dart';
-import '../models/chat_models.dart';
+import '../models/chat_message.dart';
 
 class ChatRepository {
   final DioClient _dioClient;
 
   ChatRepository(this._dioClient);
 
-  // POST /api/chat/room -> recipientId
-  Future<Map<String, dynamic>> getOrCreateRoom(int recipientId) async {
+  Future<List<ChatMessageModel>> getConversation(int otherUserId) async {
     try {
-      final response = await _dioClient.dio.post(
-        '${ApiEndpoints.baseUrl}/chat/room',
-        data: {'recipientId': recipientId},
-      );
-      return response.data['data']; // Returns the ChatRoom object
-    } on DioException catch (e) {
-      throw _handleError(e);
-    }
-  }
-
-  // GET /api/chat/rooms
-  Future<List<ChatRoomModel>> getChatRooms() async {
-    try {
-      final response = await _dioClient.dio.get(
-        '${ApiEndpoints.baseUrl}/chat/rooms',
-      );
-      final List<dynamic> data = response.data['data'] ?? [];
-      return data.map((json) => ChatRoomModel.fromJson(json)).toList();
-    } on DioException catch (e) {
-      throw _handleError(e);
-    }
-  }
-
-  // GET /api/chat/room/{roomId}/messages
-  Future<List<ChatMessageModel>> getMessages(int roomId) async {
-    try {
-      final response = await _dioClient.dio.get(
-        '${ApiEndpoints.baseUrl}/chat/room/$roomId/messages',
-      );
-      final List<dynamic> data = response.data['data'] ?? [];
-      return data.map((json) => ChatMessageModel.fromJson(json)).toList();
-    } on DioException catch (e) {
-      throw _handleError(e);
-    }
-  }
-
-  // POST /api/chat/message -> chatRoomId, recipientId, content
-  Future<ChatMessageModel> sendMessage(int chatRoomId, int recipientId, String content) async {
-    try {
-      final response = await _dioClient.dio.post(
-        '${ApiEndpoints.baseUrl}/chat/message',
-        data: {
-          'chatRoomId': chatRoomId,
-          'recipientId': recipientId,
-          'content': content,
-        },
-      );
-      return ChatMessageModel.fromJson(response.data['data']);
-    } on DioException catch (e) {
-      throw _handleError(e);
-    }
-  }
-
-  // GET /api/chat/unread-count
-  Future<int> getUnreadCount() async {
-    try {
-      final response = await _dioClient.dio.get(
-        '${ApiEndpoints.baseUrl}/chat/unread-count',
-      );
-      return response.data['data'] ?? 0;
-    } on DioException catch (e) {
-      throw _handleError(e);
-    }
-  }
-
-  String _handleError(DioException e) {
-    if (e.response != null && e.response?.data != null) {
-      final data = e.response?.data;
-      if (data is Map && data.containsKey('message')) {
-        return data['message'];
+      final response = await _dioClient.dio.get('/chat/conversation/$otherUserId');
+      if (response.statusCode == 200) {
+        final List<dynamic> data = response.data['data'];
+        return data.map((json) => ChatMessageModel.fromJson(json)).toList();
       }
+      throw Exception('Failed to fetch conversation');
+    } catch (e) {
+      throw Exception('Error fetching conversation: $e');
     }
-    return 'An unexpected error occurred. Please try again.';
+  }
+
+  Future<List<ChatConversation>> getConversations() async {
+    try {
+      final response = await _dioClient.dio.get('/chat/conversations');
+      if (response.statusCode == 200) {
+        final List<dynamic> data = response.data['data'];
+        return data.map((json) => ChatConversation.fromJson(json)).toList();
+      }
+      throw Exception('Failed to fetch conversations');
+    } catch (e) {
+      throw Exception('Error fetching conversations: $e');
+    }
+  }
+
+  Future<ChatMessageModel> sendMessage({
+    required int receiverId,
+    required String content,
+    int? jobPostId,
+  }) async {
+    try {
+      final response = await _dioClient.dio.post('/chat/send', data: {
+        'receiverId': receiverId,
+        'content': content,
+        'jobPostId':? jobPostId,
+      });
+      if (response.statusCode == 200) {
+        return ChatMessageModel.fromJson(response.data['data']);
+      }
+      throw Exception('Failed to send message');
+    } catch (e) {
+      throw Exception('Error sending message: $e');
+    }
+  }
+
+  Future<String> uploadAttachment(String filePath, String fileName, List<int> bytes) async {
+    try {
+      final formData = FormData.fromMap({
+        'file': MultipartFile.fromBytes(bytes, filename: fileName),
+      });
+      final response = await _dioClient.dio.post('/chat/upload', data: formData);
+      if (response.statusCode == 200) {
+        return response.data['url'] as String;
+      }
+      throw Exception('Failed to upload image');
+    } catch (e) {
+      throw Exception('Error uploading image: $e');
+    }
   }
 }

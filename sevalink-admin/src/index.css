@@ -1,1 +1,112 @@
 @import "tailwindcss";
+
+@theme {
+  /* Brand Accent — Vermilion-Terracotta (4.7:1+ contrast with white) */
+  --color-accent: #D94111;
+  --color-accent-hover: #B8350C;
+  --color-accent-soft: #FFF3EE;
+  --color-accent-border: #F5C2B0;
+
+  /* Warm Stone Neutral Ramp (Light Surface) */
+  --color-stone-bg: #F7F6F3;
+  --color-stone-surface: #FFFFFF;
+  --color-stone-raised: #F0EEE9;
+  --color-stone-hairline: #E5E3DD;
+
+  /* Warm Dark Sidebar Ramp */
+  --color-sidebar-bg: #121214;
+  --color-sidebar-surface: #1D1D20;
+  --color-sidebar-raised: #26262A;
+  --color-sidebar-border: #2C2C31;
+
+  /* 3 Text Roles */
+  --color-ink-primary: #18181B;
+  --color-ink-secondary: #52525B;
+  --color-ink-muted: #71717A;
+
+  /* Semantic Status (Meaning Only) */
+  --color-status-positive: #15803D;
+  --color-status-positive-bg: #EDF7F0;
+  --color-status-warning: #B45309;
+  --color-status-warning-bg: #FEF7E6;
+  --color-status-danger: #DC2626;
+  --color-status-danger-bg: #FEF2F2;
+  --color-status-info: #1D4ED8;
+  --color-status-info-bg: #EFF6FF;
+
+  /* Typography */
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Motion */
+  --ease-seva: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-stone-bg);
+    color: var(--color-ink-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    transition-timing-function: var(--ease-seva);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes seva-fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes seva-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes seva-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-seva-enter {
+  animation: seva-fade-rise 280ms var(--ease-seva) both;
+}
+
+.animate-seva-modal {
+  animation: seva-modal-in 200ms var(--ease-seva) both;
+}
+
+.animate-seva-backdrop {
+  animation: seva-backdrop-in 180ms var(--ease-seva) both;
+}
+
+.seva-press:active {
+  transform: scale(0.98);
+}

@@ -15,14 +15,14 @@ public class CorsConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
 
-        // Use patterns so any localhost port works during development
-        // (Flutter web, Vite, etc. use different/random ports)
+        // Allow local dev origins plus deployed Vercel frontends
         config.setAllowedOriginPatterns(List.of(
                 "http://localhost:*",
                 "http://127.0.0.1:*",
                 "http://10.*:*",
                 "http://172.*:*",
-                "http://192.168.*:*"
+                "http://192.168.*:*",
+                "https://*.vercel.app"
         ));
 
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));

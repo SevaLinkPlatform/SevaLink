@@ -4,14 +4,17 @@ enum ConnectionMode {
   emulator,      // Android Emulator (10.0.2.2)
   usbReverse,    // Physical device with USB port forwarding (localhost)
   wifi,          // Wireless debugging over Wi-Fi (uses _wifiIp below)
+  production,    // Hosted Railway HTTPS backend
 }
 
 class ApiEndpoints {
   // SWITCH CONNECTION MODE HERE
-  static const ConnectionMode mode = ConnectionMode.emulator;
+  static const ConnectionMode mode = ConnectionMode.production;
+
+  static const String _productionHost = 'https://sevalink-api-production.up.railway.app';
 
   // Enter your PC's local IP address here if mode is ConnectionMode.wifi:
-  static const String _wifiIp = '192.168.1.39';
+  static const String _wifiIp = '10.212.66.116';
 
 
   static String get _localIp {
@@ -22,12 +25,17 @@ class ApiEndpoints {
         return 'localhost';
       case ConnectionMode.wifi:
         return _wifiIp;
+      case ConnectionMode.production:
+        return _productionHost;
     }
   }
 
   static String get localIp => _localIp;
 
   static String get baseUrl {
+    if (mode == ConnectionMode.production) {
+      return '$_productionHost/api';
+    }
     try {
       if (Platform.isAndroid) {
         return 'http://$_localIp:8080/api';
